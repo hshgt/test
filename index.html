@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CICON Staff Payroll</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0d2137;--navy2:#163352;--teal:#1a6b8a;--orange:#e05c00;--orange2:#f07020;
+  --bg:#f0f4f8;--surface:#fff;--surface2:#e8edf3;--border:#c8d4e0;
+  --text:#1a2840;--text2:#4a6080;--text3:#8a9ab0;
+  --success:#1d8a60;--danger:#c03030;--warn:#b06010;
+  --shadow:0 2px 12px rgba(13,33,55,.10);--shadow-lg:0 8px 32px rgba(13,33,55,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+#app{display:flex;min-height:100vh;}
+#sidebar{width:232px;min-height:100vh;background:var(--navy);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;}
+#main{margin-left:232px;flex:1;display:flex;flex-direction:column;min-height:100vh;}
+#topbar{height:58px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:12px;position:sticky;top:0;z-index:50;box-shadow:0 1px 8px rgba(13,33,55,.07);}
+#content{flex:1;padding:30px 34px;}
+.sidebar-logo{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08);}
+.sidebar-logo .brand{font-family:"Space Mono",monospace;color:#fff;font-size:15px;font-weight:700;letter-spacing:1px;}
+.sidebar-logo .sub{color:rgba(255,255,255,.45);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-top:2px;}
+.nav-section{padding:12px 0 4px;}.nav-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.3);padding:0 20px 6px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;transition:all .15s;color:rgba(255,255,255,.65);font-size:13px;font-weight:500;border-left:3px solid transparent;}
+.nav-item:hover{background:rgba(255,255,255,.07);color:#fff;}
+.nav-item.active{background:rgba(230,120,0,.15);color:var(--orange2);border-left-color:var(--orange2);}
+.nav-item svg{width:15px;height:15px;flex-shrink:0;}
+.sidebar-footer{margin-top:auto;padding:14px 20px;border-top:1px solid rgba(255,255,255,.08);}
+.user-chip{display:flex;align-items:center;gap:10px;}
+.user-avatar{width:32px;height:32px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0;}
+.user-name{color:rgba(255,255,255,.8);font-size:12px;font-weight:500;}.user-role{color:rgba(255,255,255,.35);font-size:10px;}
+.btn-logout{background:none;border:none;color:rgba(255,255,255,.4);cursor:pointer;font-size:11px;margin-top:8px;width:100%;text-align:left;padding:4px 0;transition:color .15s;}
+.btn-logout:hover{color:var(--orange2);}
+.topbar-title{font-size:15px;font-weight:600;color:var(--text);}
+.topbar-sep{flex:1;}
+.topbar-badge{background:var(--orange);color:#fff;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;}
+.topbar-date{font-size:12px;color:var(--text3);font-family:"Space Mono",monospace;}
+.screen{display:none;animation:fadeUp .22s ease;}.screen.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card{background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:22px;margin-bottom:18px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px;flex-wrap:wrap;}
+.card-title{font-size:13.5px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;}
+.card-title .dot{width:7px;height:7px;border-radius:50%;background:var(--orange);flex-shrink:0;}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border-radius:10px;padding:16px 18px;box-shadow:var(--shadow);border-left:4px solid var(--orange);}
+.stat-card.blue{border-left-color:var(--teal);}.stat-card.dark{border-left-color:var(--navy);}
+.stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
+.stat-value{font-family:"Space Mono",monospace;font-size:19px;font-weight:700;color:var(--text);}
+.stat-sub{font-size:10.5px;color:var(--text3);margin-top:3px;}
+.table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+thead tr{background:var(--navy);color:#fff;}
+thead th{padding:10px 12px;text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.4px;white-space:nowrap;}
+thead th.tr{text-align:right;}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+tbody tr:hover{background:var(--bg);}
+tbody td{padding:9px 12px;color:var(--text);white-space:nowrap;}
+tbody td.tr{text-align:right;font-family:"Space Mono",monospace;font-size:12px;}
+tfoot tr{border-top:2px solid var(--border);background:var(--bg);}
+tfoot td{padding:9px 12px;font-weight:700;font-size:12px;}
+tfoot td.tr{text-align:right;font-family:"Space Mono",monospace;}
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;letter-spacing:.4px;}
+.badge-green{background:#dcf5ec;color:var(--success);}.badge-red{background:#fde8e8;color:var(--danger);}
+.badge-orange{background:#fdebd8;color:var(--orange);}.badge-blue{background:#daeaf5;color:var(--teal);}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 18px;}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;}
+input,select,textarea{padding:8px 11px;border:1.5px solid var(--border);border-radius:7px;font-family:"DM Sans",sans-serif;font-size:13px;color:var(--text);background:var(--bg);transition:border-color .15s;width:100%;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(26,107,138,.10);background:#fff;}
+input[readonly],input:disabled,select:disabled{background:var(--surface2);color:var(--text2);cursor:default;}
+.form-section{margin-bottom:18px;}
+.form-section-title{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--orange);border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:12px;}
+.checkbox-row{display:flex;align-items:center;gap:8px;}
+.checkbox-row input[type=checkbox]{width:15px;height:15px;cursor:pointer;}
+.checkbox-row label{font-size:13px;text-transform:none;letter-spacing:0;color:var(--text);cursor:pointer;font-weight:400;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:none;border-radius:7px;cursor:pointer;font-family:"DM Sans",sans-serif;font-size:12.5px;font-weight:600;transition:all .15s;white-space:nowrap;}
+.btn-primary{background:var(--navy);color:#fff;}.btn-primary:hover:not(:disabled){background:var(--navy2);}
+.btn-accent{background:var(--orange);color:#fff;}.btn-accent:hover:not(:disabled){background:var(--orange2);}
+.btn-teal{background:var(--teal);color:#fff;}.btn-teal:hover:not(:disabled){background:#155a77;}
+.btn-ghost{background:transparent;color:var(--text2);border:1.5px solid var(--border);}.btn-ghost:hover:not(:disabled){background:var(--bg);color:var(--text);}
+.btn-danger{background:var(--danger);color:#fff;}.btn-success{background:var(--success);color:#fff;}
+.btn-sm{padding:5px 11px;font-size:11.5px;}.btn-group{display:flex;gap:8px;flex-wrap:wrap;}
+.btn:disabled{opacity:.4;cursor:not-allowed;pointer-events:none;}
+#login-screen{position:fixed;inset:0;background:var(--navy);display:flex;align-items:center;justify-content:center;z-index:9999;}
+.login-card{background:var(--surface);border-radius:16px;padding:42px 42px 34px;width:370px;box-shadow:var(--shadow-lg);text-align:center;}
+.login-divider{height:1px;background:var(--border);margin:22px 0;}
+.login-card .form-group{text-align:left;margin-bottom:12px;}
+.login-card .btn{width:100%;justify-content:center;margin-top:8px;padding:11px;}
+.login-err{color:var(--danger);font-size:12px;margin-top:6px;display:none;}
+.cicon-text{color:var(--orange);font-family:"Space Mono",monospace;font-size:30px;font-weight:700;letter-spacing:4px;}
+.modal-overlay{position:fixed;inset:0;background:rgba(13,33,55,.55);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border-radius:12px;padding:26px 30px 22px;width:700px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-lg);transform:scale(.96);transition:transform .2s;}
+.modal-overlay.open .modal{transform:scale(1);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.modal-title{font-size:15px;font-weight:700;color:var(--text);}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--text3);font-size:19px;line-height:1;padding:3px 7px;border-radius:5px;}
+.modal-close:hover{background:var(--bg);color:var(--text);}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;padding-top:16px;border-top:1px solid var(--border);margin-top:16px;}
+#toast-container{position:fixed;top:18px;right:22px;z-index:9999;display:flex;flex-direction:column;gap:7px;}
+.toast{background:var(--navy);color:#fff;padding:11px 16px;border-radius:9px;font-size:12.5px;font-weight:500;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:9px;min-width:250px;animation:slideIn .22s ease;}
+.toast.success{border-left:4px solid var(--success);}.toast.error{border-left:4px solid var(--danger);}
+.toast.info{border-left:4px solid var(--teal);}.toast.warn{border-left:4px solid #d4a020;}
+@keyframes slideIn{from{transform:translateX(38px);opacity:0}to{transform:translateX(0);opacity:1}}
+.step-list{display:flex;flex-direction:column;gap:9px;}
+.step-item{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:9px;background:var(--bg);border:1.5px solid var(--border);}
+.step-item.done{background:#edfaf4;border-color:#a0dfc0;}
+.step-num{width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-family:"Space Mono",monospace;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.step-item.done .step-num{background:var(--success);}
+.step-title{font-size:13px;font-weight:600;color:var(--text);}.step-desc{font-size:11.5px;color:var(--text2);margin-top:1px;}
+.calc-table thead th{font-size:9.5px;padding:8px 9px;}.calc-table tbody td{padding:7px 9px;}
+.calc-table input{padding:4px 7px;font-size:11.5px;border-radius:5px;min-width:60px;}
+.page-header{margin-bottom:22px;}.page-header h2{font-size:21px;font-weight:700;color:var(--text);}
+.breadcrumb{font-size:11.5px;color:var(--text3);margin-bottom:5px;}.breadcrumb span{color:var(--orange);}
+.neg-val{color:var(--danger)!important;font-weight:700;}
+.dash-val{color:var(--text3);}
+/* Report */
+.report-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid var(--border);}
+.rpt-company{font-size:12.5px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.8px;}
+.rpt-title{font-size:15px;font-weight:700;color:var(--orange);margin:5px 0 3px;letter-spacing:1px;}
+.rpt-period{font-size:11.5px;color:var(--text2);}
+.report-footer{display:flex;justify-content:space-between;margin-top:30px;padding-top:18px;border-top:1px solid var(--border);font-size:11px;color:var(--text2);}
+.report-footer .sig{text-align:center;min-width:150px;}
+.report-footer .sig strong{display:block;color:var(--text);font-size:11.5px;margin-bottom:22px;border-bottom:1px solid var(--border);padding-bottom:4px;}
+/* Hidden on screen; shown fixed at bottom of print pages */
+.no-screen-footer{display:none!important;}
+.div-subtotal td{background:#dde8f5!important;color:var(--navy)!important;font-weight:700!important;font-size:11.5px!important;}
+.rpt-div-section table{font-size:12.5px;}
+.rpt-div-section table td{padding:9px 12px;border-bottom:1px solid var(--border);}
+.rpt-div-section table td.tr{text-align:right;font-family:"Space Mono",monospace;font-size:12px;}
+@media print{
+  .rpt-page-break-row{break-before:page;}
+}
+/* Payslip */
+.payslip-page{background:#fff;padding:22px 28px;max-width:800px;margin:0 auto 24px;border:1px solid var(--border);border-radius:8px;}
+.ps-title-row{display:grid;grid-template-columns:1fr auto;align-items:flex-start;margin-bottom:6px;position:relative;}
+.ps-main-title{font-size:22px;font-weight:700;color:var(--orange);letter-spacing:3px;text-align:center;position:absolute;left:0;right:0;top:0;pointer-events:none;}
+.ps-month{font-size:12px;color:var(--text2);text-align:right;line-height:1.5;}
+.ps-hline{height:2px;background:var(--navy);margin:6px 0;}
+/* Compact payslip table - fits A4 portrait */
+.ps-table{width:100%;border-collapse:collapse;font-size:10px;margin:10px 0 8px;table-layout:fixed;}
+.ps-table th{background:var(--navy);color:#fff;padding:5px 5px;text-align:right;font-size:8.5px;font-weight:600;border:1px solid #1a3a5c;word-break:break-word;line-height:1.3;}
+.ps-table th:first-child{text-align:left;width:52px;}
+.ps-table td{padding:6px 5px;border:1px solid var(--border);text-align:right;font-size:10.5px;}
+.ps-table td:first-child{text-align:left;font-weight:600;width:52px;}
+.ps-payment{font-size:12px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);}
+/* Chart container */
+.chart-wrap{position:relative;height:240px;width:100%;}
+/* Monthly summary table cols */
+.month-th{font-size:10px!important;padding:8px 8px!important;white-space:nowrap;}
+.month-td{text-align:right!important;font-family:"Space Mono",monospace!important;font-size:11px!important;padding:8px 8px!important;}
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;}
+.filter-bar .form-group{margin-bottom:0;min-width:150px;}
+select option{background:#fff;color:var(--text);}
+input[type=month]{font-family:"Space Mono",monospace;}
+@media(max-width:768px){#sidebar{transform:translateX(-100%)}#main{margin-left:0}#content{padding:18px 14px}}
+@media print{
+  #sidebar,#topbar,.no-print{display:none!important;}
+  #main{margin-left:0!important;}
+  .card{box-shadow:none!important;border:none;}
+  body{background:#fff!important;}
+  /* Payslips: portrait, each page break */
+  .payslip-page{border:none!important;margin:0!important;padding:8mm 10mm!important;break-after:page;max-width:100%!important;}
+  .payslip-page:last-child{break-after:auto;}
+  .ps-table{font-size:9px!important;table-layout:fixed!important;}
+  .ps-table th{font-size:7.5px!important;padding:4px 4px!important;}
+  .ps-table td{font-size:9.5px!important;padding:5px 4px!important;}
+  /* ── Report: LANDSCAPE ── */
+  #report-output{display:block!important;}
+  #report-card{box-shadow:none;border:none;padding:0;}
+  /* Hide report footer on screen; show fixed at bottom when printing */
+  .no-screen-footer{display:none;}
+  /* Division page breaks */
+  .rpt-page-break-row{break-before:page;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="cicon-text">CICON</div>
+    <div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;margin-top:2px;">Staff Payroll System</div>
+    <div class="login-divider"></div>
+    <div class="form-group"><label>Username</label>
+      <select id="login-user"><option>Hussein Seetal</option><option>Catherine Cierva</option><option>Sheena Villanueva</option><option>Anwar B. Sohawon</option></select>
+    </div>
+    <div class="form-group"><label>Password</label>
+      <input type="password" id="login-pass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="login-err" id="login-err">&#9888; Invalid credentials.</div>
+    <button class="btn btn-primary" onclick="doLogin()">Login</button>
+    <p style="font-size:11px;color:var(--text3);margin-top:10px;">Default password: <b>cicon2025</b></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+  <div id="sidebar">
+    <div class="sidebar-logo"><div class="brand">CICON</div><div class="sub">Payroll System</div></div>
+    <nav>
+      <div class="nav-section"><div class="nav-label">Main</div>
+        <div class="nav-item active" onclick="showScreen('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</div>
+        <div class="nav-item" onclick="showScreen('masterlist')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Masterlist</div>
+      </div>
+      <div class="nav-section"><div class="nav-label">Payroll</div>
+        <div class="nav-item" onclick="showScreen('calculation')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>Calculation</div>
+        <div class="nav-item" onclick="showScreen('archive')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>Archive</div>
+        <div class="nav-item" onclick="showScreen('report')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Reports</div>
+        <div class="nav-item" onclick="showScreen('payslip')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>Payslips</div>
+      </div>
+      <div class="nav-section"><div class="nav-label">Summary</div>
+        <div class="nav-item" onclick="showScreen('monthly')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Monthly by Employee</div>
+        <div class="nav-item" onclick="showScreen('divmonthly')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 3v18"/></svg>Monthly by Division</div>
+      </div>
+      <div class="nav-section"><div class="nav-label">Tools</div>
+        <div class="nav-item" onclick="showScreen('export')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export (WPS)</div>
+        <div class="nav-item" onclick="showScreen('joiningform')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>Joining Form</div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip"><div class="user-avatar" id="user-avatar">HS</div><div><div class="user-name" id="user-name-display">Hussein Seetal</div><div class="user-role">Finance Dept</div></div></div>
+      <button class="btn-logout" onclick="doLogout()">&#9211; Logout</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <span class="topbar-title" id="topbar-title">Dashboard</span>
+      <span class="topbar-sep"></span>
+      <span class="topbar-date" id="topbar-date"></span>
+      <span class="topbar-badge" id="emp-count-badge">0 Employees</span>
+    </div>
+    <div id="content">
+
+<!-- DASHBOARD -->
+<div class="screen active" id="screen-dashboard">
+  <div class="page-header"><h2>Dashboard</h2><p style="font-size:13px;color:var(--text2);margin-top:4px;">Welcome back, <strong id="welcome-name">Hussein</strong>.</p></div>
+  <div class="stat-grid" id="dash-stats"></div>
+  <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:18px;align-items:start;">
+    <div class="card">
+      <div class="card-header"><div class="card-title"><span class="dot"></span>Last Period — Division Breakdown</div><span id="dash-last-lbl" style="font-size:11px;color:var(--text3);font-family:'Space Mono',monospace;"></span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Division</th><th class="tr">Employees</th><th class="tr">Net Salary (AED)</th></tr></thead>
+        <tbody id="dash-div-body"></tbody>
+        <tfoot><tr><td style="font-weight:700;">Total</td><td class="tr" id="dash-tot-emp"></td><td class="tr" id="dash-tot-net"></td></tr></tfoot>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title"><span class="dot"></span>Net Salary History</div></div>
+      <div class="chart-wrap"><canvas id="dashChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- MASTERLIST -->
+<div class="screen" id="screen-masterlist">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Masterlist</span></div><h2>Employee Masterlist</h2></div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>All Employees</div>
+      <div class="btn-group"><button class="btn btn-accent btn-sm" onclick="openAddEmp()">+ Add Employee</button><button class="btn btn-ghost btn-sm" onclick="exportMasterlistCSV()">&#8595; Export CSV</button></div>
+    </div>
+    <div class="filter-bar">
+      <div class="form-group"><label>Search</label><input type="text" id="ml-search" placeholder="Name, ID..." oninput="renderMasterlist()"></div>
+      <div class="form-group"><label>Division</label><select id="ml-div" onchange="renderMasterlist()"><option value="">All Divisions</option></select></div>
+      <div class="form-group"><label>Status</label><select id="ml-status" onchange="renderMasterlist()"><option value="">All</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Emp No</th><th>Name</th><th>Designation</th><th>Division</th><th>Bank</th><th class="tr">Basic</th><th class="tr">Gross</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="masterlist-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- CALCULATION -->
+<div class="screen" id="screen-calculation">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Calculation</span></div><h2>Salary Calculation</h2></div>
+  <div style="display:grid;grid-template-columns:240px 1fr;gap:18px;align-items:start;">
+    <div class="card" style="position:sticky;top:76px;">
+      <div class="card-title" style="margin-bottom:14px;"><span class="dot"></span>Payroll Steps</div>
+      <div class="step-list" id="calc-steps"></div>
+    </div>
+    <div><div class="card">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
+          <div>
+            <label style="display:block;margin-bottom:4px;font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;">Period</label>
+            <input type="month" id="calc-period-month" style="width:185px;" onchange="onMonthChange()">
+          </div>
+          <span id="calc-days-info" style="font-size:12.5px;color:var(--teal);font-family:'Space Mono',monospace;font-weight:700;padding-bottom:9px;"></span>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" id="btn-load-emp" onclick="loadEmployees()">Load Employees</button>
+          <button class="btn btn-teal btn-sm" onclick="computeSalary()">Compute</button>
+          <button class="btn btn-accent btn-sm" onclick="archivePayroll()">Archive</button>
+        </div>
+      </div>
+      <div style="margin-bottom:13px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="openAttImport()">&#128203; Import Attendance</button>
+        <button class="btn btn-ghost btn-sm" onclick="openExpImport()">&#128178; Import Expenses</button>
+      </div>
+      <div class="table-wrap"><table class="calc-table">
+        <thead><tr><th>Emp No</th><th>Name</th><th>Division</th><th>Days</th><th>Basic</th><th>House</th><th>Vehicle</th><th>Other</th><th>Gross</th><th>Overtime</th><th>HRA Adv</th><th>Expenses</th><th>Deductions</th><th>Net Salary</th></tr></thead>
+        <tbody id="calc-body"></tbody>
+      </table></div>
+      <div id="calc-totals" style="display:flex;gap:18px;padding:10px 0 0;font-size:12.5px;font-weight:600;color:var(--text2);flex-wrap:wrap;"></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ARCHIVE -->
+<div class="screen" id="screen-archive">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Archive</span></div><h2>Payroll Archive</h2></div>
+  <div class="card">
+    <div class="card-header"><div class="card-title"><span class="dot"></span>Archived Periods</div>
+      <div class="btn-group">
+        <button class="btn btn-teal btn-sm" onclick="openArcAdjust()">&#9998; Adjust Entry</button>
+        <button class="btn btn-danger btn-sm" onclick="clearArchivePeriod()">&#128465; Clear Period</button>
+      </div>
+    </div>
+    <div class="filter-bar">
+      <div class="form-group"><label>Period</label><select id="arc-period" onchange="renderArchive()"><option value="">All Periods</option></select></div>
+      <div class="form-group"><label>Division</label><select id="arc-div" onchange="renderArchive()"><option value="">All Divisions</option></select></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Period</th><th>Emp No</th><th>Name</th><th>Division</th><th>Days</th><th class="tr">Basic</th><th class="tr">House</th><th class="tr">Vehicle</th><th class="tr">Other</th><th class="tr">Gross</th><th class="tr">Overtime</th><th class="tr">HRA Adv</th><th class="tr">Expenses</th><th class="tr">Deductions</th><th class="tr">Net Salary</th></tr></thead>
+      <tbody id="archive-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- REPORT -->
+<div class="screen" id="screen-report">
+  <div class="card no-print">
+    <div class="card-header"><div class="card-title"><span class="dot"></span>Report Filters</div></div>
+    <div class="filter-bar">
+      <div class="form-group"><label>Period</label><select id="rpt-period"><option value="">Select Period</option></select></div>
+      <div class="form-group"><label>Division</label><select id="rpt-division"><option value="">All Divisions</option></select></div>
+      <div class="form-group" style="justify-content:flex-end;"><label>&nbsp;</label>
+        <div class="btn-group"><button class="btn btn-primary" onclick="generateReport()">Generate</button><button class="btn btn-ghost" onclick="printReport()">&#128424; Print / PDF</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="report-output" style="display:none;">
+    <div class="card" id="report-card">
+      <div class="report-header">
+        <div><div class="rpt-company">Cicon Epoxy and Steel Cutting Plant LLC SPC</div><div class="rpt-title">STAFF SALARY</div><div class="rpt-period" id="rpt-period-line"></div></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Emp No</th><th>Name</th><th>Bank</th><th>Account</th><th>Days</th><th class="tr">Basic</th><th class="tr">House</th><th class="tr">Vehicle</th><th class="tr">Other</th><th class="tr">Gross</th><th class="tr">Overtime</th><th class="tr">HRA Adv</th><th class="tr">Expenses</th><th class="tr">Net Salary</th></tr></thead>
+        <tbody id="report-body"></tbody>
+        <tfoot id="report-foot"></tfoot>
+      </table></div>
+      <!-- Signature footer - only shown in print via CSS -->
+      <div class="report-footer no-screen-footer">
+        <div class="sig"><strong>Prepared By:</strong><span id="rpt-prepared"></span></div>
+        <div class="sig"><strong>Checked By:</strong>Sheena Villanueva</div>
+        <div class="sig"><strong>Approved By:</strong>Mr. Anwar B. Sohawon</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAYSLIPS -->
+<div class="screen" id="screen-payslip">
+  <div class="page-header no-print"><div class="breadcrumb">Home / <span>Payslips</span></div><h2>Salary Payslips</h2><p style="font-size:13px;color:var(--text2);margin-top:4px;">Filter and export payslips as PDF. Each period = one page.</p></div>
+  <div class="card no-print">
+    <div class="card-header"><div class="card-title"><span class="dot"></span>Payslip Filters</div></div>
+    <div class="filter-bar">
+      <div class="form-group"><label>Employee</label><select id="ps-emp"><option value="">All Employees</option></select></div>
+      <div class="form-group"><label>From Period</label><select id="ps-from"><option value="">Select</option></select></div>
+      <div class="form-group"><label>To Period</label><select id="ps-to"><option value="">Select</option></select></div>
+      <div class="form-group" style="justify-content:flex-end;"><label>&nbsp;</label>
+        <div class="btn-group"><button class="btn btn-primary" onclick="previewPayslips()">Preview</button><button class="btn btn-accent" onclick="printPayslips()">&#128424; Export PDF</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="payslip-output"></div>
+</div>
+
+<!-- MONTHLY BY EMPLOYEE -->
+<div class="screen" id="screen-monthly">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Monthly by Employee</span></div><h2>Monthly Net Salary by Employee</h2></div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>Net Salary Matrix</div>
+      <div class="btn-group" style="flex-wrap:wrap;gap:7px;align-items:flex-end;">
+        <div class="form-group" style="margin:0;min-width:100px;"><label>Year</label><select id="mth-year-filter" onchange="renderMonthlyEmp()"><option value="">All Years</option></select></div>
+        <div class="form-group" style="margin:0;min-width:200px;"><label>Employee</label><select id="mth-emp-filter" onchange="renderMonthlyEmp()"><option value="">All Employees</option></select></div>
+        <div class="form-group" style="margin:0;min-width:175px;"><label>Division</label><select id="mth-div-filter" onchange="renderMonthlyEmp()"><option value="">All Divisions</option></select></div>
+        <button class="btn btn-ghost btn-sm" style="margin-bottom:1px;" onclick="exportMonthlyEmpCSV()">&#8595; CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table><thead id="mth-thead"></thead><tbody id="mth-tbody"></tbody><tfoot id="mth-tfoot"></tfoot></table></div>
+  </div>
+</div>
+
+<!-- MONTHLY BY DIVISION -->
+<div class="screen" id="screen-divmonthly">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Monthly by Division</span></div><h2>Monthly Net Salary by Division</h2></div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>Division Net Salary Matrix</div>
+      <div class="btn-group" style="align-items:flex-end;gap:8px;">
+        <div class="form-group" style="margin:0;min-width:110px;"><label>Year</label><select id="divmth-year-filter" onchange="renderDivMonthly()"><option value="">All Years</option></select></div>
+        <button class="btn btn-ghost btn-sm" style="margin-bottom:1px;" onclick="exportDivMonthlyCSV()">&#8595; CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table><thead id="divmth-thead"></thead><tbody id="divmth-tbody"></tbody><tfoot id="divmth-tfoot"></tfoot></table></div>
+  </div>
+</div>
+
+<!-- JOINING FORM -->
+<div class="screen" id="screen-joiningform">
+  <div class="page-header"><div class="breadcrumb">Home / <span>Joining Form</span></div><h2>Employee Joining Form</h2><p style="font-size:13px;color:var(--text2);margin-top:4px;">Fill in details to generate a printable employee joining form PDF.</p></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;">
+    <div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Select Existing Employee</div></div>
+        <div class="form-group" style="margin-bottom:10px;"><label>Employee</label>
+          <select id="jf-emp-select" onchange="loadJoiningEmp()"><option value="">-- New / Manual Entry --</option></select>
+        </div>
+        <p style="font-size:11.5px;color:var(--text3);">Or fill in the form manually for a new employee not yet in the masterlist.</p>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Personal Information</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Employee ID</label><input type="text" id="jf-id" placeholder="e.g. 2455"></div>
+          <div class="form-group"><label>Full Name</label><input type="text" id="jf-name" placeholder="Full legal name"></div>
+          <div class="form-group"><label>Designation / Position</label><input type="text" id="jf-designation" placeholder="Job title"></div>
+          <div class="form-group"><label>Department / Division</label><input type="text" id="jf-division" placeholder="Division"></div>
+          <div class="form-group"><label>Date of Joining</label><input type="date" id="jf-joining"></div>
+          <div class="form-group"><label>Nationality</label><select id="jf-nationality"></select></div>
+          <div class="form-group"><label>Date of Birth</label><input type="date" id="jf-dob"></div>
+          <div class="form-group"><label>Gender</label><select id="jf-gender"><option value="">Select</option><option>Male</option><option>Female</option></select></div>
+          <div class="form-group"><label>Marital Status</label><select id="jf-marital"><option value="">Select</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select></div>
+          <div class="form-group"><label>Religion</label><input type="text" id="jf-religion" placeholder="Optional"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Identity & Visa</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Passport No.</label><input type="text" id="jf-passport"></div>
+          <div class="form-group"><label>Passport Expiry</label><input type="date" id="jf-passport-exp"></div>
+          <div class="form-group"><label>UAE Visa No.</label><input type="text" id="jf-visa-no"></div>
+          <div class="form-group"><label>Visa Expiry</label><input type="date" id="jf-visa-exp"></div>
+          <div class="form-group"><label>Emirates ID No.</label><input type="text" id="jf-eid"></div>
+          <div class="form-group"><label>Emirates ID Expiry</label><input type="date" id="jf-eid-exp"></div>
+          <div class="form-group"><label>MOL / Labour ID</label><input type="text" id="jf-mol"></div>
+          <div class="form-group"><label>Visa Entity</label><select id="jf-visa-entity"></select></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Contact Information</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Mobile No.</label><input type="text" id="jf-mobile" placeholder="+971 ..."></div>
+          <div class="form-group"><label>Email Address</label><input type="email" id="jf-email" placeholder="email@example.com"></div>
+          <div class="form-group full"><label>UAE Address</label><input type="text" id="jf-uae-address" placeholder="Current UAE address"></div>
+          <div class="form-group full"><label>Home Country Address</label><input type="text" id="jf-home-address" placeholder="Permanent address in home country"></div>
+          <div class="form-group"><label>Emergency Contact Name</label><input type="text" id="jf-emerg-name"></div>
+          <div class="form-group"><label>Emergency Contact No.</label><input type="text" id="jf-emerg-tel"></div>
+          <div class="form-group"><label>Relationship</label><input type="text" id="jf-emerg-rel" placeholder="e.g. Spouse, Parent"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Salary &amp; Bank Details</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Basic Salary (AED)</label><input type="number" id="jf-basic" min="0" oninput="calcJfGross()"></div>
+          <div class="form-group"><label>House Allowance (AED)</label><input type="number" id="jf-house" min="0" oninput="calcJfGross()"></div>
+          <div class="form-group"><label>Vehicle Allowance (AED)</label><input type="number" id="jf-vehicle" min="0" oninput="calcJfGross()"></div>
+          <div class="form-group"><label>Other Allowance (AED)</label><input type="number" id="jf-other" min="0" oninput="calcJfGross()"></div>
+          <div class="form-group"><label>Gross Salary (AED)</label><input type="text" id="jf-gross" readonly style="font-weight:700;color:var(--orange);"></div>
+          <div class="form-group"><label>Payment Mode</label><select id="jf-pay-mode"><option>Bank Transfer (WPS)</option><option>Cash</option><option>Cheque</option></select></div>
+          <div class="form-group"><label>Bank Name</label><select id="jf-bank"></select></div>
+          <div class="form-group"><label>Bank Account / IBAN</label><input type="text" id="jf-account"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>Education &amp; Experience</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Highest Qualification</label><input type="text" id="jf-qual" placeholder="e.g. B.Sc. Engineering"></div>
+          <div class="form-group"><label>Field of Study</label><input type="text" id="jf-field" placeholder="e.g. Civil Engineering"></div>
+          <div class="form-group"><label>Previous Employer</label><input type="text" id="jf-prev-emp"></div>
+          <div class="form-group"><label>Years of Experience</label><input type="number" id="jf-experience" min="0" placeholder="Years"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title"><span class="dot"></span>HR Use Only</div></div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group"><label>Contract Type</label><select id="jf-contract"><option>Unlimited</option><option>Limited</option><option>Part-time</option></select></div>
+          <div class="form-group"><label>Probation Period</label><select id="jf-probation"><option>3 Months</option><option>6 Months</option><option>None</option></select></div>
+          <div class="form-group"><label>Annual Leave Entitlement</label><input type="text" id="jf-leave" placeholder="e.g. 30 days"></div>
+          <div class="form-group"><label>Notice Period</label><input type="text" id="jf-notice" placeholder="e.g. 1 Month"></div>
+          <div class="form-group"><label>Prepared By</label><input type="text" id="jf-prepared" placeholder="HR Officer name"></div>
+          <div class="form-group"><label>Date Prepared</label><input type="date" id="jf-prep-date"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card no-print">
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="printJoiningForm()">&#128424; Export / Print PDF</button>
+      <button class="btn btn-ghost" onclick="clearJoiningForm()">&#10005; Clear Form</button>
+    </div>
+  </div>
+</div>
+
+<!-- WPS EXPORT -->
+<div class="screen" id="screen-export">
+  <div class="page-header"><div class="breadcrumb">Home / <span>WPS Export</span></div><h2>WPS Export</h2></div>
+  <div class="card">
+    <div class="card-header"><div class="card-title"><span class="dot"></span>Export Settings</div></div>
+    <div class="form-grid" style="max-width:480px;">
+      <div class="form-group"><label>Period (MMM-YY)</label><input type="text" id="wps-period" placeholder="Jun-25"></div>
+      <div class="form-group"><label>Visa / Entity</label><select id="wps-visa"><option value="">All Entities</option></select></div>
+    </div>
+    <div class="btn-group" style="margin-top:14px;">
+      <button class="btn btn-accent" onclick="exportWPS()">&#8595; Export WPS CSV</button>
+      <button class="btn btn-ghost" onclick="previewWPS()">Preview</button>
+    </div>
+    <div id="wps-preview" style="margin-top:18px;display:none;">
+      <div class="table-wrap"><table><thead><tr><th>Emp No</th><th>Name</th><th>MOL ID</th><th>Bank</th><th>Account</th><th class="tr">Net Salary</th><th>Visa</th></tr></thead><tbody id="wps-body"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODALS -->
+<div class="modal-overlay" id="emp-modal"><div class="modal" style="width:760px;"><div class="modal-header"><div class="modal-title" id="emp-modal-title">Employee</div><button class="modal-close" onclick="closeModal('emp-modal')">&#10005;</button></div><div id="emp-modal-body"></div><div class="modal-footer" id="emp-modal-footer"></div></div></div>
+
+<div class="modal-overlay" id="att-modal"><div class="modal" style="width:540px;">
+  <div class="modal-header"><div class="modal-title">Import Attendance</div><button class="modal-close" onclick="closeModal('att-modal')">&#10005;</button></div>
+  <p style="font-size:12.5px;color:var(--text2);margin-bottom:8px;">Upload ABS Excel file — <strong>Col A = Emp ID, Col J = Total Days</strong></p>
+  <div style="margin-bottom:12px;"><input type="file" id="att-file" accept=".xlsx,.xlsm,.xls" style="width:100%;padding:7px;border:1.5px dashed var(--border);border-radius:7px;background:var(--bg);" onchange="parseAttFile(this)"></div>
+  <p style="font-size:11px;color:var(--text3);margin-bottom:5px;">&#8212; or paste manually (EmpNo, Days per line) &#8212;</p>
+  <textarea id="att-data" rows="7" style="resize:vertical;font-family:'Space Mono',monospace;font-size:12px;" placeholder="1042, 6&#10;1044, 31"></textarea>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('att-modal')">Cancel</button><button class="btn btn-primary" onclick="applyAtt()">Apply</button></div>
+</div></div>
+
+<div class="modal-overlay" id="exp-modal"><div class="modal" style="width:540px;">
+  <div class="modal-header"><div class="modal-title">Import Expenses</div><button class="modal-close" onclick="closeModal('exp-modal')">&#10005;</button></div>
+  <p style="font-size:12.5px;color:var(--text2);margin-bottom:8px;">Upload Reimbursements Excel — <strong>Sheet "Summary", Col G = Emp ID, Col H = Amount</strong></p>
+  <div style="margin-bottom:12px;"><input type="file" id="exp-file" accept=".xlsx,.xlsm,.xls" style="width:100%;padding:7px;border:1.5px dashed var(--border);border-radius:7px;background:var(--bg);" onchange="parseExpFile(this)"></div>
+  <p style="font-size:11px;color:var(--text3);margin-bottom:5px;">&#8212; or paste manually (EmpNo, Amount per line) &#8212;</p>
+  <textarea id="exp-data" rows="6" style="resize:vertical;font-family:'Space Mono',monospace;font-size:12px;" placeholder="1091, 200&#10;1053, 55"></textarea>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('exp-modal')">Cancel</button><button class="btn btn-primary" onclick="applyExp()">Apply</button></div>
+</div></div>
+
+<div class="modal-overlay" id="days-modal"><div class="modal" style="width:560px;">
+  <div class="modal-header"><div class="modal-title">&#9888; Days Review Required</div><button class="modal-close" onclick="closeModal('days-modal')">&#10005;</button></div>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:14px;" id="days-review-msg"></p>
+  <div id="days-review-body"></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('days-modal')">Go Back &amp; Fix</button><button class="btn btn-accent" onclick="doComputeAnyway()">Compute Anyway</button></div>
+</div></div>
+
+<div class="modal-overlay" id="succ-modal"><div class="modal" style="width:400px;text-align:center;padding:34px;">
+  <div style="font-size:52px;margin-bottom:12px;">&#9989;</div>
+  <div class="modal-title" id="succ-title" style="font-size:18px;margin-bottom:8px;"></div>
+  <p style="font-size:13.5px;color:var(--text2);margin-bottom:4px;" id="succ-msg"></p>
+  <p style="font-size:12px;color:var(--text3);" id="succ-sub"></p>
+  <div style="margin-top:20px;"><button class="btn btn-success" onclick="closeModal('succ-modal')">OK</button></div>
+</div></div>
+
+<!-- ARCHIVE ADJUST MODAL -->
+<div class="modal-overlay" id="arc-adj-modal"><div class="modal" style="width:700px;">
+  <div class="modal-header">
+    <div class="modal-title">&#9998; Adjust Archived Entry</div>
+    <button class="modal-close" onclick="closeModal('arc-adj-modal')">&#10005;</button>
+  </div>
+  <p style="font-size:12.5px;color:var(--text2);margin-bottom:14px;">Select a period and employee to unlock and adjust their archived salary record. Net salary will be recalculated automatically.</p>
+  <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-bottom:18px;">
+    <div class="form-group"><label>Period</label>
+      <select id="adj-period" onchange="loadAdjEmployee()"><option value="">Select Period</option></select>
+    </div>
+    <div class="form-group"><label>Employee</label>
+      <select id="adj-emp" onchange="loadAdjRecord()"><option value="">Select Employee</option></select>
+    </div>
+  </div>
+  <div id="adj-form" style="display:none;">
+    <div style="background:var(--bg);border-radius:8px;padding:16px;margin-bottom:14px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Employee Info</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12.5px;">
+        <div><span style="color:var(--text3);">Name:</span> <strong id="adj-name"></strong></div>
+        <div><span style="color:var(--text3);">Division:</span> <strong id="adj-div-label"></strong></div>
+        <div><span style="color:var(--text3);">Period:</span> <strong id="adj-period-label"></strong></div>
+      </div>
+    </div>
+    <div class="form-grid" style="grid-template-columns:repeat(4,1fr);gap:10px 14px;margin-bottom:12px;">
+      <div class="form-group"><label>Days Worked</label><input type="number" id="adj-days" min="0" max="31" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Basic (AED)</label><input type="number" id="adj-basic" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>House Allow.</label><input type="number" id="adj-house" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Vehicle Allow.</label><input type="number" id="adj-vehicle" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Other Allow.</label><input type="number" id="adj-other" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Overtime</label><input type="number" id="adj-overtime" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>HRA Advance</label><input type="number" id="adj-hra" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Expenses</label><input type="number" id="adj-expenses" min="0" oninput="recalcAdj()"></div>
+      <div class="form-group"><label>Deductions</label><input type="number" id="adj-deductions" min="0" oninput="recalcAdj()"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:var(--bg);border-radius:8px;border:1.5px solid var(--border);">
+      <div><div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Gross Salary</div><div style="font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--navy);" id="adj-gross-display">—</div></div>
+      <div><div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Net Salary (Recalculated)</div><div style="font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--success);" id="adj-net-display">—</div></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('arc-adj-modal')">Cancel</button>
+    <button class="btn btn-accent" id="adj-save-btn" style="display:none;" onclick="saveArcAdjust()">&#128274; Save &amp; Lock</button>
+  </div>
+</div></div>
+
+<div id="toast-container"></div>
+
+<script>
+const SK='cicon_payroll_v4';
+let db={employees:[],archive:[],calcRows:[],calcPeriod:'',currentUser:null};
+function loadDB(){const s=localStorage.getItem(SK);if(s)try{db=JSON.parse(s);}catch(e){}}
+function saveDB(){localStorage.setItem(SK,JSON.stringify(db));}
+const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MN={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const COUNTRIES=["Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria","Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan","Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia","Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo","Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark","Djibouti","Dominica","Dominican Republic","DR Congo","Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia","Fiji","Finland","France","Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea","Guinea-Bissau","Guyana","Haiti","Honduras","Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kuwait","Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg","Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico","Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia","Nauru","Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway","Oman","Pakistan","Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania","Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe","Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands","Somalia","South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria","Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu","Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu","Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe"];
+const DIVS=['Signs & Metal Works','Fabrication','Painting','Admin','HR','Finance','Logistics','Production','Cut & Bend F2','Cut & Bend F4'];
+const BANKS=['First Abu Dhabi Bank (FAB)','Emirates NBD','Abu Dhabi Commercial Bank (ADCB)','Dubai Islamic Bank','Mashreq Bank','RAKBANK'];
+const VISAS=['Cicon Epoxy & Steel Cutting Plant LLC-SPC-Branch','Cicon Epoxy & Steel Cutting Plant LLC-SPC-Main','Other'];
+function seed(){
+  if(db.employees.length)return;
+  db.employees=[
+    {id:'9997',name:'Test Employee-2',joining:'2024-01-15',designation:'Welder',nationality:'India',division:'Signs & Metal Works',bank:'First Abu Dhabi Bank (FAB)',account:'XXXXXXX1',basic:1200,house:300,vehicle:200,other:0,hraAdv:false,molId:'MOL001',visa:VISAS[0],status:true,ratibi:'',passport:'PP001'},
+    {id:'9998',name:'Test Employee-3',joining:'2023-06-01',designation:'Foreman',nationality:'Pakistan',division:'Signs & Metal Works',bank:'First Abu Dhabi Bank (FAB)',account:'XXXXXXX2',basic:1800,house:400,vehicle:300,other:100,hraAdv:false,molId:'MOL002',visa:VISAS[0],status:true,ratibi:'',passport:'PP002'},
+    {id:'9999',name:'Test Employee',joining:'2025-05-06',designation:'Office Clerk',nationality:'Philippines',division:'Signs & Metal Works',bank:'First Abu Dhabi Bank (FAB)',account:'XXXXXXX3',basic:100,house:200,vehicle:300,other:400,hraAdv:false,molId:'XXXXXX',visa:VISAS[0],status:true,ratibi:'',passport:'XXXXXX'}
+  ];saveDB();
+}
+// Period helpers
+function parsePer(p){if(!p)return null;const a=p.trim().split('-');if(a.length!==2)return null;const m=MN[a[0].toLowerCase().slice(0,3)];if(!m)return null;let y=parseInt(a[1]);if(y<100)y+=2000;return{month:m,year:y};}
+function daysIn(p){const r=parsePer(p);if(!r)return null;return new Date(r.year,r.month,0).getDate();}
+function mv2p(v){if(!v)return'';const[y,m]=v.split('-');return MS[parseInt(m)-1]+'-'+String(y).slice(-2);}
+function p2mv(p){const r=parsePer(p);if(!r)return'';return r.year+'-'+String(r.month).padStart(2,'0');}
+function psort(a,b){const pa=parsePer(a),pb=parsePer(b);if(!pa||!pb)return 0;return(pa.year*12+pa.month)-(pb.year*12+pb.month);}
+function uniqSortedPeriods(arr){return[...new Set(arr)].sort(psort);}
+function onMonthChange(){const v=document.getElementById('calc-period-month').value;db.calcPeriod=mv2p(v);saveDB();const d=daysIn(db.calcPeriod);document.getElementById('calc-days-info').textContent=d?('('+d+' days)'):''; }
+// Format helpers
+function fv(v){if(v===0||v===null||v===undefined)return'<span class="dash-val">-</span>';return Number(v).toLocaleString();}
+function fvNeg(v){if(!v||v===0)return'<span class="dash-val">-</span>';return'<span class="neg-val">('+Number(v).toLocaleString()+')</span>';}
+function fr(v){if(!v||v===0)return'-';return Number(v).toLocaleString();}
+function frNeg(v){if(!v||v===0)return'-';return'<span class="neg-val">('+Number(v).toLocaleString()+')</span>';}
+// Auth
+function doLogin(){
+  const u=document.getElementById('login-user').value,p=document.getElementById('login-pass').value;
+  if(p==='cicon2025'){document.getElementById('login-err').style.display='none';db.currentUser=u;saveDB();document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='flex';setUI(u);initApp();toast('Welcome, '+u+'!','success');}
+  else document.getElementById('login-err').style.display='block';
+}
+function doLogout(){document.getElementById('login-screen').style.display='flex';document.getElementById('app').style.display='none';document.getElementById('login-pass').value='';}
+function setUI(u){const i=u.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();['user-avatar'].forEach(id=>document.getElementById(id).textContent=i);document.getElementById('user-name-display').textContent=u;document.getElementById('welcome-name').textContent=u.split(' ')[0];document.getElementById('rpt-prepared').textContent=u;}
+// Nav
+const TITLES={dashboard:'Dashboard',masterlist:'Employee Masterlist',calculation:'Salary Calculation',archive:'Payroll Archive',report:'Payroll Reports',payslip:'Payslips',monthly:'Monthly by Employee',divmonthly:'Monthly by Division',export:'WPS Export',joiningform:'Employee Joining Form'};
+function showScreen(n){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('screen-'+n).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(x=>{if(x.getAttribute('onclick')&&x.getAttribute('onclick').includes("'"+n+"'"))x.classList.add('active');});
+  document.getElementById('topbar-title').textContent=TITLES[n]||n;
+  if(n==='masterlist'){populateMlDivFilter();renderMasterlist();}
+  if(n==='archive'){populateArcFilters();renderArchive();}
+  if(n==='report')populateRptFilters();
+  if(n==='export')populateWPSFilters();
+  if(n==='dashboard')renderDashboard();
+  if(n==='calculation')renderCalcSteps();
+  if(n==='monthly'){populateMonthlyFilters();renderMonthlyEmp();}  // year auto-populated by populateMonthlyFilters
+  if(n==='divmonthly'){populateDivMonthlyYearFilter();renderDivMonthly();}
+  if(n==='joiningform')populateJoiningForm();
+  if(n==='payslip')populatePayslipFilters();
+}
+// Dashboard
+let chartInst=null;
+function renderDashboard(){
+  const active=db.employees.filter(e=>e.status).length;
+  const gross=db.employees.filter(e=>e.status).reduce((s,e)=>s+(+e.basic+ +e.house+ +e.vehicle+ +e.other),0);
+  const periods=uniqSortedPeriods(db.archive.map(r=>r.period));
+  const lastP=periods.length?periods[periods.length-1]:'—';
+  document.getElementById('emp-count-badge').textContent=active+' Employees';
+  document.getElementById('dash-stats').innerHTML='<div class="stat-card"><div class="stat-label">Active Employees</div><div class="stat-value">'+active+'</div><div class="stat-sub">of '+db.employees.length+' total</div></div>'+'<div class="stat-card blue"><div class="stat-label">Monthly Gross Payroll</div><div class="stat-value">AED '+gross.toLocaleString()+'</div><div class="stat-sub">all active staff</div></div>'+'<div class="stat-card dark"><div class="stat-label">Last Archived Period</div><div class="stat-value">'+lastP+'</div><div class="stat-sub">'+periods.length+' periods archived</div></div>';
+  document.getElementById('dash-last-lbl').textContent=lastP;
+  const lastRows=db.archive.filter(r=>r.period===lastP);
+  const dm={};lastRows.forEach(r=>{if(!dm[r.division])dm[r.division]={c:0,n:0};dm[r.division].c++;dm[r.division].n+=(+r.netSalary);});
+  let te=0,tn=0;
+  const db2=document.getElementById('dash-div-body');
+  if(!Object.keys(dm).length){db2.innerHTML='<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--text3);">No archived data</td></tr>';}
+  else{db2.innerHTML=Object.entries(dm).map(([d,v])=>{te+=v.c;tn+=v.n;return'<tr><td>'+d+'</td><td class="tr">'+v.c+'</td><td class="tr">AED '+v.n.toLocaleString()+'</td></tr>';}).join('');document.getElementById('dash-tot-emp').textContent=te;document.getElementById('dash-tot-net').textContent='AED '+tn.toLocaleString();}
+  const labels=periods;const data=periods.map(p=>db.archive.filter(r=>r.period===p).reduce((s,r)=>s+(+r.netSalary),0));
+  if(chartInst)chartInst.destroy();
+  const ctx=document.getElementById('dashChart').getContext('2d');
+  chartInst=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Net Total (AED)',data,borderColor:'#e05c00',backgroundColor:'rgba(224,92,0,0.08)',borderWidth:2.5,pointBackgroundColor:'#e05c00',pointRadius:5,tension:0.3,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'AED '+Number(c.raw).toLocaleString()}}},scales:{y:{ticks:{callback:v=>Number(v).toLocaleString()},grid:{color:'rgba(0,0,0,0.05)'}},x:{grid:{color:'rgba(0,0,0,0.04)'}}}}});
+}
+// Masterlist
+function populateMlDivFilter(){const s=document.getElementById('ml-div');const divs=[...new Set(db.employees.map(e=>e.division))];const cur=s.value;s.innerHTML='<option value="">All Divisions</option>'+divs.map(d=>'<option '+(d===cur?'selected':'')+'>'+d+'</option>').join('');}
+function renderMasterlist(){
+  const q=(document.getElementById('ml-search').value||'').toLowerCase();
+  const div=document.getElementById('ml-div').value||'';
+  const st=document.getElementById('ml-status').value||'';
+  const emps=db.employees.filter(e=>(!q||e.name.toLowerCase().includes(q)||e.id.includes(q)||e.division.toLowerCase().includes(q))&&(!div||e.division===div)&&(!st||(st==='active'?e.status:!e.status)));
+  const tbody=document.getElementById('masterlist-body');
+  if(!emps.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text3);">No employees found</td></tr>';return;}
+  tbody.innerHTML=emps.map(e=>{const g=+e.basic+ +e.house+ +e.vehicle+ +e.other;return'<tr><td style="font-family:Space Mono,monospace;font-size:11.5px;">'+e.id+'</td><td><strong>'+e.name+'</strong></td><td style="font-size:11px;white-space:nowrap;">'+( e.joining?new Date(e.joining).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'-')+'</td><td>'+e.designation+'</td><td><span class="badge badge-blue">'+e.division+'</span></td><td style="font-size:12px;">'+e.bank+'</td><td class="tr">'+(+e.basic).toLocaleString()+'</td><td class="tr" style="color:var(--orange);font-weight:600;">'+g.toLocaleString()+'</td><td><span class="badge '+(e.status?'badge-green':'badge-red')+'">'+( e.status?'Active':'Inactive')+'</span></td><td><button class="btn btn-ghost btn-sm" onclick="viewEmp(\''+ e.id+'\')">View</button> <button class="btn btn-teal btn-sm" onclick="editEmp(\''+ e.id+'\')">Edit</button></td></tr>';}).join('');
+}
+function empFormHTML(d,ro){d=d||{};const g=d.id?(+d.basic||0)+(+d.house||0)+(+d.vehicle||0)+(+d.other||0):0;const r=ro?'readonly':'';const di=ro?'disabled':'';const cOpts=COUNTRIES.map(c=>'<option '+(c===d.nationality?'selected':'')+'>'+c+'</option>').join('');return'<div class="form-section"><div class="form-section-title">Employee Details</div><div class="form-grid"><div class="form-group"><label>Employee ID</label><input type="text" id="f-id" value="'+(d.id||'')+'" '+r+'></div><div class="form-group"><label>Full Name</label><input type="text" id="f-name" value="'+(d.name||'')+'" '+r+'></div><div class="form-group"><label>Joining Date</label><input type="date" id="f-joining" value="'+(d.joining||'')+'" '+r+'></div><div class="form-group"><label>Designation</label><input type="text" id="f-designation" value="'+(d.designation||'')+'" '+r+'></div><div class="form-group"><label>Nationality</label><select id="f-nationality" '+di+'>'+cOpts+'</select></div><div class="form-group"><label>Division</label><select id="f-division" '+di+'>'+DIVS.map(x=>'<option '+(x===d.division?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="form-group"><label>Visa / Entity</label><select id="f-visa" '+di+'>'+VISAS.map(x=>'<option '+(x===d.visa?'selected':'')+'>'+x+'</option>').join('')+'</select></div></div></div><div class="form-section"><div class="form-section-title">Bank Details</div><div class="form-grid"><div class="form-group"><label>Bank Name</label><select id="f-bank" '+di+'>'+BANKS.map(x=>'<option '+(x===d.bank?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="form-group"><label>Account No</label><input type="text" id="f-account" value="'+(d.account||'')+'" '+r+'></div><div class="form-group"><label>Ratibi Card No</label><input type="text" id="f-ratibi" value="'+(d.ratibi||'')+'" '+r+'></div></div></div><div class="form-section"><div class="form-section-title">Personal Identity</div><div class="form-grid"><div class="form-group"><label>Passport No</label><input type="text" id="f-passport" value="'+(d.passport||'')+'" '+r+'></div><div class="form-group"><label>MOL ID</label><input type="text" id="f-mol" value="'+(d.molId||'')+'" '+r+'></div></div></div><div class="form-section"><div class="form-section-title">Salary Details</div><div class="form-grid"><div class="form-group"><label>Basic (AED)</label><input type="number" id="f-basic" value="'+(d.basic||'')+'" '+r+' oninput="updGross()"></div><div class="form-group"><label>House Allowance</label><input type="number" id="f-house" value="'+(d.house||'')+'" '+r+' oninput="updGross()"></div><div class="form-group"><label>Vehicle Allowance</label><input type="number" id="f-vehicle" value="'+(d.vehicle||'')+'" '+r+' oninput="updGross()"></div><div class="form-group"><label>Other Allowance</label><input type="number" id="f-other" value="'+(d.other||'')+'" '+r+' oninput="updGross()"></div><div class="form-group"><label>Gross Salary</label><input type="number" id="f-gross" value="'+(g||'')+'" readonly></div><div class="form-group" style="flex-direction:row;align-items:flex-end;gap:14px;"><div class="checkbox-row"><input type="checkbox" id="f-hra" '+(d.hraAdv?'checked':'')+' '+di+'><label for="f-hra">HRA Advance</label></div><div class="checkbox-row"><input type="checkbox" id="f-active" '+(d.status!==false?'checked':'')+' '+di+'><label for="f-active">Active</label></div></div></div></div>';}
+function updGross(){const g=(+document.getElementById('f-basic').value||0)+(+document.getElementById('f-house').value||0)+(+document.getElementById('f-vehicle').value||0)+(+document.getElementById('f-other').value||0);const el=document.getElementById('f-gross');if(el)el.value=g;}
+function openAddEmp(){document.getElementById('emp-modal-title').textContent='Add New Employee';document.getElementById('emp-modal-body').innerHTML=empFormHTML();document.getElementById('emp-modal-footer').innerHTML='<button class="btn btn-ghost" onclick="closeModal(\'emp-modal\')">Cancel</button><button class="btn btn-accent" onclick="saveEmp(null)">Save</button>';openModal('emp-modal');}
+function viewEmp(id){const e=db.employees.find(x=>x.id===id);document.getElementById('emp-modal-title').textContent='View — '+e.name;document.getElementById('emp-modal-body').innerHTML=empFormHTML(e,true);document.getElementById('emp-modal-footer').innerHTML='<button class="btn btn-ghost" onclick="closeModal(\'emp-modal\')">Close</button><button class="btn btn-teal" onclick="editEmp(\''+ id+'\')">Edit</button><button class="btn btn-primary" onclick="exportEmpPDF(\''+id+'\')">&#128424; Export PDF</button>';openModal('emp-modal');}
+function exportEmpPDF(id){
+  const e=db.employees.find(x=>x.id===id);if(!e)return;
+  const gross=(+e.basic||0)+(+e.house||0)+(+e.vehicle||0)+(+e.other||0);
+  const today=new Date();
+  const dateStr=String(today.getDate()).padStart(2,'0')+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][today.getMonth()]+'-'+today.getFullYear();
+  let jd='';if(e.joining){const jdt=new Date(e.joining);jd=String(jdt.getDate()).padStart(2,'0')+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][jdt.getMonth()]+'-'+jdt.getFullYear();}
+  const w=window.open('','_blank','width=860,height=720');
+  w.document.write(`<!DOCTYPE html><html><head><title>Employee ${e.id}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:"Arial",sans-serif;font-size:11px;color:#111;background:#fff;}
+    .page{padding:0;max-width:700px;margin:0 auto;}
+    /* Info grid - two columns */
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:0;border-bottom:1px solid #ccc;padding-bottom:8px;margin-bottom:8px;}
+    .info-row{display:flex;align-items:baseline;padding:2px 0;gap:4px;}
+    .lbl{color:#555;min-width:105px;font-size:10.5px;}
+    .val{font-weight:600;font-size:11px;}
+    .val.orange{color:#e05c00;font-weight:700;}
+    .divider-thick{height:2px;background:#0d2137;margin:8px 0 2px;}
+    .divider-thin{height:1px;background:#0d2137;margin:4px 0 6px;}
+    .company-block{text-align:center;padding:4px 0;}
+    .company-name{font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:#0d2137;}
+    .company-div{font-size:11px;color:#333;margin-top:2px;}
+    .section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin:8px 0 4px;color:#0d2137;}
+    .date-line{font-size:10.5px;color:#444;margin-bottom:8px;}
+    @page{size:A4;margin:18mm 15mm;}
+    @media print{body{padding:0;}}
+  </style></head><body><div class="page">
+    <div class="date-line">Date: ${dateStr}</div>
+    <div class="info-grid">
+      <div>
+        <div class="info-row"><span class="lbl">Employee ID</span><span class="val">${e.id}</span></div>
+        <div class="info-row"><span class="lbl">Name</span><span class="val">${e.name}</span></div>
+        <div class="info-row"><span class="lbl">Joining Date</span><span class="val">${jd}</span></div>
+        <div class="info-row"><span class="lbl">Designation</span><span class="val">${e.designation||''}</span></div>
+        <div class="info-row"><span class="lbl">Division</span><span class="val">${e.division||''}</span></div>
+        <div class="info-row"><span class="lbl">Visa</span><span class="val">${e.visa||''}</span></div>
+        <div class="info-row"><span class="lbl">Passport</span><span class="val">${e.passport||''}</span></div>
+        <div class="info-row"><span class="lbl">Nationality</span><span class="val">${e.nationality||''}</span></div>
+        <div class="info-row"><span class="lbl">MOL ID</span><span class="val">${e.molId||''}</span></div>
+        <div class="info-row"><span class="lbl">Bank Name</span><span class="val">${e.bank||''}</span></div>
+        <div class="info-row"><span class="lbl">Bank Account</span><span class="val">${e.account||''}</span></div>
+      </div>
+      <div style="padding-left:16px;">
+        <div class="info-row"><span class="lbl">Basic Salary</span><span class="val">${(+e.basic).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+        <div class="info-row"><span class="lbl">House Allowance</span><span class="val">${(+e.house).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+        <div class="info-row"><span class="lbl">Vehicle Allowance</span><span class="val">${(+e.vehicle).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+        <div class="info-row"><span class="lbl">Other Allowance</span><span class="val">${(+e.other).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+        <div class="info-row" style="margin-top:4px;border-top:1px solid #ddd;padding-top:4px;">
+          <span class="lbl">Gross Salary</span>
+          <span class="val orange">AED ${gross.toLocaleString(undefined,{minimumFractionDigits:2})}</span>
+        </div>
+      </div>
+    </div>
+    <div class="divider-thick"></div>
+    <div class="company-block">
+      <div class="company-name">CICON EPOXY AND STEEL CUTTING PLANT LLC SPC</div>
+      <div class="company-div">Employee Division: ${e.division||''}</div>
+    </div>
+    <div class="divider-thin"></div>
+    <div class="section-title">SALARY DETAILS</div>
+  </div></body></html>`);
+  w.document.close();
+  setTimeout(function(){w.print();},400);
+}
+function exportMasterlistCSV(){const h='EmpNo,Name,Joining,Designation,Nationality,Division,Bank,Account,Basic,House,Vehicle,Other,Gross,HRAAdv,MOL,Visa,Status\n';const csv=h+db.employees.map(e=>'"'+e.id+'","'+e.name+'","'+e.joining+'","'+e.designation+'","'+e.nationality+'","'+e.division+'","'+e.bank+'","'+e.account+'",'+e.basic+','+e.house+','+e.vehicle+','+e.other+','+(+e.basic+ +e.house+ +e.vehicle+ +e.other)+',"'+( e.hraAdv?'Yes':'No')+'","'+e.molId+'","'+e.visa+'","'+( e.status?'Active':'Inactive')+'"').join('\n');dlFile('Masterlist.csv',csv,'text/csv');toast('Exported.','success');}
+// Calculation
+function renderCalcSteps(){
+  const steps=[{n:1,t:'Select Period',d:'Pick month from calendar',done:!!db.calcPeriod},{n:2,t:'Load Employees',d:'Populate active employees',done:db.calcRows.length>0},{n:3,t:'Import Attendance',d:'Bring in days-worked data',done:db.calcRows.some(r=>r.days>0)},{n:4,t:'Import Expenses',d:'Add reimbursements',done:db.calcRows.some(r=>r.expenses>0)},{n:5,t:'Compute Salary',d:'Calculate net salaries',done:db.calcRows.some(r=>r.computed)},{n:6,t:'Review & Archive',d:'Save to archive',done:false}];
+  document.getElementById('calc-steps').innerHTML=steps.map(s=>'<div class="step-item '+(s.done?'done':'')+'"><div class="step-num">'+(s.done?'&#10003;':s.n)+'</div><div><div class="step-title">'+s.t+'</div><div class="step-desc">'+s.d+'</div></div></div>').join('');
+  if(db.calcPeriod){document.getElementById('calc-period-month').value=p2mv(db.calcPeriod);const d=daysIn(db.calcPeriod);if(d)document.getElementById('calc-days-info').textContent='('+d+' days)';}
+  const lb=document.getElementById('btn-load-emp');if(lb)lb.disabled=db.calcRows.length>0;
+  renderCalcTable();
+}
+function loadEmployees(){
+  if(!db.calcPeriod){toast('Select a period first.','error');return;}
+  const d=daysIn(db.calcPeriod);if(!d){toast('Invalid period.','error');return;}
+  if(db.archive.some(r=>r.period===db.calcPeriod)){toast('Period "'+db.calcPeriod+'" already archived.','error');return;}
+  db.calcRows=db.employees.filter(e=>e.status).map(e=>({empId:e.id,name:e.name,division:e.division,days:0,basic:+e.basic,house:+e.house,vehicle:+e.vehicle,other:+e.other,gross:+e.basic+ +e.house+ +e.vehicle+ +e.other,overtime:0,hraAdv:e.hraAdv?+e.house:0,expenses:0,deductions:0,netSalary:0,computed:false}));
+  saveDB();renderCalcSteps();toast('Loaded '+db.calcRows.length+' employees for '+db.calcPeriod+' ('+d+' days).','success');
+}
+function renderCalcTable(){
+  const tbody=document.getElementById('calc-body');const mx=daysIn(db.calcPeriod)||31;
+  if(!db.calcRows.length){tbody.innerHTML='<tr><td colspan="14" style="text-align:center;padding:26px;color:var(--text3);">Load employees to begin.</td></tr>';document.getElementById('calc-totals').innerHTML='';return;}
+  tbody.innerHTML=db.calcRows.map((r,i)=>'<tr><td style="font-family:Space Mono,monospace;font-size:11px;">'+r.empId+'</td><td style="white-space:normal;">'+r.name+'</td><td><span class="badge badge-blue" style="font-size:9.5px;">'+r.division+'</span></td>'+'<td><input type="number" value="'+(r.days||'')+ '" min="0" max="'+mx+'" placeholder="-" oninput="updCalcRow('+i+',\'days\',this.value,this)" style="width:55px;'+(r.days>mx?'border-color:var(--danger);background:#fff0f0;':'')+'"></td>'+'<td>'+fv(r.basic)+'</td><td>'+fv(r.house)+'</td><td>'+fv(r.vehicle)+'</td><td>'+fv(r.other)+'</td><td style="font-weight:600;">'+fv(r.gross)+'</td>'+'<td><input type="number" value="'+(r.overtime||'')+'" min="0" placeholder="-" oninput="updCalcRow('+i+',\'overtime\',this.value,this)" style="width:65px;"></td>'+'<td><input type="text" data-raw="'+(r.hraAdv||0)+'" value="'+(r.hraAdv>0?'('+Number(r.hraAdv).toLocaleString()+')':'')+'" placeholder="-" oninput="updCalcNeg('+i+',\'hraAdv\',this)" onfocus="focusNegInput(this)" onblur="blurNegInput('+i+',\'hraAdv\',this)" style="width:72px;text-align:right;'+(r.hraAdv>0?'color:var(--danger);font-weight:700;border-color:var(--danger);':'')+'"></td>'+'<td><input type="number" value="'+(r.expenses||'')+'" min="0" placeholder="-" oninput="updCalcRow('+i+',\'expenses\',this.value,this)" style="width:65px;"></td>'+'<td><input type="text" data-raw="'+(r.deductions||0)+'" value="'+(r.deductions>0?'('+Number(r.deductions).toLocaleString()+')':'')+'" placeholder="-" oninput="updCalcNeg('+i+',\'deductions\',this)" onfocus="focusNegInput(this)" onblur="blurNegInput('+i+',\'deductions\',this)" style="width:72px;text-align:right;'+(r.deductions>0?'color:var(--danger);font-weight:700;border-color:var(--danger);':'')+'"></td>'+'<td style="font-family:Space Mono,monospace;font-weight:700;color:'+(r.computed?'var(--success)':'var(--text3)')+ ';font-size:12px;">'+(r.computed?'AED '+r.netSalary.toLocaleString():'—')+'</td></tr>').join('');
+  renderCalcTotals();
+}
+function updCalcNeg(i,f,el){
+  // While typing, allow free editing; formatting happens on blur
+  el.style.color=el.value&&el.value!=='-'?'var(--danger)':'';
+  el.style.borderColor=el.value&&el.value!=='-'?'var(--danger)':'';
+}
+function focusNegInput(el){
+  // On focus: show raw number for easy editing
+  const raw=parseFloat(el.getAttribute('data-raw'))||0;
+  el.value=raw>0?String(raw):'';
+  el.style.fontWeight='normal';
+}
+function blurNegInput(i,f,el){
+  // On blur: parse value, store, reformat display as (xxx)
+  const raw=Math.abs(parseFloat(el.value)||0);
+  el.setAttribute('data-raw',raw);
+  db.calcRows[i][f]=raw;
+  db.calcRows[i].computed=false;
+  if(raw>0){
+    el.value='('+raw.toLocaleString()+')';
+    el.style.color='var(--danger)';
+    el.style.fontWeight='700';
+    el.style.borderColor='var(--danger)';
+  }else{
+    el.value='';
+    el.style.color='';
+    el.style.fontWeight='';
+    el.style.borderColor='';
+  }
+  saveDB();renderCalcTotals();
+}
+function updCalcRow(i,f,v,el){const mx=daysIn(db.calcPeriod)||31;if(f==='days'){const n=+v||0;el.style.borderColor=n>mx?'var(--danger)':'';el.style.background=n>mx?'#fff0f0':'';} db.calcRows[i][f]=+v||0;db.calcRows[i].computed=false;saveDB();renderCalcTotals();}
+function renderCalcTotals(){if(!db.calcRows.some(r=>r.computed)){document.getElementById('calc-totals').innerHTML='';return;}const tn=db.calcRows.reduce((s,r)=>s+(r.computed?r.netSalary:0),0);const tg=db.calcRows.reduce((s,r)=>s+r.gross,0);document.getElementById('calc-totals').innerHTML='<span>Total Gross: <strong>AED '+tg.toLocaleString()+'</strong></span><span>Total Net: <strong style="color:var(--orange);">AED '+tn.toLocaleString()+'</strong></span><span style="color:var(--text3);">Employees: '+db.calcRows.length+'</span>';}
+function computeSalary(){
+  if(!db.calcRows.length){toast('Load employees first.','error');return;}
+  const mx=daysIn(db.calcPeriod);if(!mx){toast('Invalid period.','error');return;}
+  const over=db.calcRows.filter(r=>r.days>mx);const zero=db.calcRows.filter(r=>r.days===0);
+  if(over.length||zero.length){let msg='Period <strong>'+db.calcPeriod+'</strong> has <strong>'+mx+' days</strong>. ';if(over.length)msg+='<span style="color:var(--danger);">'+over.length+' employee(s) exceed max.</span> ';if(zero.length)msg+='<span style="color:var(--warn);">'+zero.length+' employee(s) have 0 days.</span>';document.getElementById('days-review-msg').innerHTML=msg;document.getElementById('days-review-body').innerHTML='<div class="table-wrap"><table><thead><tr><th>Emp No</th><th>Name</th><th>Days</th><th>Max</th><th>Issue</th></tr></thead><tbody>'+db.calcRows.filter(r=>r.days>mx||r.days===0).map(r=>'<tr><td>'+r.empId+'</td><td>'+r.name+'</td><td style="font-weight:700;color:'+(r.days>mx?'var(--danger)':'var(--warn)')+';">'+r.days+'</td><td>'+mx+'</td><td><span class="badge '+(r.days>mx?'badge-red':'badge-orange')+'">'+( r.days>mx?'EXCEEDS':'0 DAYS')+'</span></td></tr>').join('')+'</tbody></table></div>';openModal('days-modal');}else{doCompute();}
+}
+function doComputeAnyway(){closeModal('days-modal');doCompute();}
+function doCompute(){const mx=daysIn(db.calcPeriod)||30;db.calcRows.forEach(r=>{const earned=(r.gross/mx)*r.days;r.netSalary=Math.ceil(earned+r.overtime+r.expenses-r.hraAdv-r.deductions);r.computed=true;r.periodDays=mx;});saveDB();renderCalcTable();renderCalcSteps();toast('Salary computed. Review then archive.','success');}
+function archivePayroll(){
+  const period=db.calcPeriod;if(!period){toast('No period set.','error');return;}
+  if(!db.calcRows.some(r=>r.computed)){toast('Compute first.','error');return;}
+  if(db.archive.some(r=>r.period===period)){toast('Period "'+period+'" already archived.','error');return;}
+  const mx=daysIn(period)||31;
+  if(db.calcRows.filter(r=>r.days>mx).length){toast('Fix days exceeding max first.','error');return;}
+  db.calcRows.forEach(r=>db.archive.push(Object.assign({period},r)));
+  const cnt=db.calcRows.length,tot=db.calcRows.reduce((s,r)=>s+r.netSalary,0);
+  db.calcRows=[];db.calcPeriod='';saveDB();renderCalcSteps();renderDashboard();
+  document.getElementById('calc-period-month').value='';document.getElementById('calc-days-info').textContent='';
+  document.getElementById('succ-title').textContent='Calculation & Archival Successful!';
+  document.getElementById('succ-msg').textContent='Payroll for '+period+' has been archived.';
+  document.getElementById('succ-sub').textContent=cnt+' employees | Total Net: AED '+tot.toLocaleString();
+  openModal('succ-modal');
+}
+// Import
+function openAttImport(){if(!db.calcRows.length){toast('Load employees first.','error');return;}openModal('att-modal');}
+function openExpImport(){if(!db.calcRows.length){toast('Load employees first.','error');return;}openModal('exp-modal');}
+function parseAttFile(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=function(e){try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1});let lines='';for(let i=1;i<rows.length;i++){const r=rows[i];if(r[0]!==undefined&&r[9]!==undefined)lines+=r[0]+', '+r[9]+'\n';}document.getElementById('att-data').value=lines.trim();toast('Parsed '+(rows.length-1)+' rows.','success');}catch(ex){toast('Parse error: '+ex.message,'error');}};rd.readAsArrayBuffer(f);}
+function parseExpFile(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=function(e){try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});const sn=wb.SheetNames.find(s=>s.toLowerCase()==='summary')||wb.SheetNames[0];const ws=wb.Sheets[sn];const rows=XLSX.utils.sheet_to_json(ws,{header:1});let lines='';for(let i=2;i<rows.length;i++){const r=rows[i];if(r[6]!==undefined&&r[7]!==undefined)lines+=r[6]+', '+r[7]+'\n';}document.getElementById('exp-data').value=lines.trim();toast('Parsed from "'+sn+'".','success');}catch(ex){toast('Parse error: '+ex.message,'error');}};rd.readAsArrayBuffer(f);}
+function applyAtt(){const mx=daysIn(db.calcPeriod)||31;const lines=document.getElementById('att-data').value.trim().split('\n');let ok=0,warn=0,nf=0;lines.forEach(l=>{const p=l.split(',');const id=(p[0]||''  ).trim();const d=(p[1]||'').trim();const row=db.calcRows.find(r=>r.empId===String(id));if(row){row.days=+d||0;ok++;if(row.days>mx)warn++;}else if(id)nf++;});saveDB();renderCalcTable();renderCalcSteps();closeModal('att-modal');let msg='Applied for '+ok+' employees.';if(nf)msg+=' ('+nf+' not found)';if(warn)msg+=' Warning: '+warn+' exceed max.';toast(msg,warn?'warn':'success');}
+function applyExp(){const lines=document.getElementById('exp-data').value.trim().split('\n');let ok=0,nf=0;lines.forEach(l=>{const p=l.split(',');const id=(p[0]||'').trim();const amt=(p[1]||'').trim();const row=db.calcRows.find(r=>r.empId===String(id));if(row){row.expenses=+amt||0;ok++;}else if(id)nf++;});saveDB();renderCalcTable();renderCalcSteps();closeModal('exp-modal');let msg='Applied for '+ok+'.';if(nf)msg+=' ('+nf+' not found)';toast(msg,'success');}
+// Archive tab
+function populateArcFilters(){const ps=uniqSortedPeriods(db.archive.map(r=>r.period));const divs=[...new Set(db.archive.map(r=>r.division))];document.getElementById('arc-period').innerHTML='<option value="">All Periods</option>'+ps.map(p=>'<option>'+p+'</option>').join('');document.getElementById('arc-div').innerHTML='<option value="">All Divisions</option>'+divs.map(d=>'<option>'+d+'</option>').join('');}
+function renderArchive(){const p=document.getElementById('arc-period').value||'';const d=document.getElementById('arc-div').value||'';const rows=db.archive.filter(r=>(!p||r.period===p)&&(!d||r.division===d));const tbody=document.getElementById('archive-body');if(!rows.length){tbody.innerHTML='<tr><td colspan="15" style="text-align:center;padding:26px;color:var(--text3);">No records</td></tr>';return;}tbody.innerHTML=rows.map((r)=>{return'<tr><td><span class="badge badge-orange">'+r.period+'</span></td><td style="font-family:Space Mono,monospace;font-size:11px;">'+r.empId+'</td><td>'+r.name+'</td><td><span class="badge badge-blue">'+r.division+'</span></td><td>'+(r.days||'-')+'</td><td class="tr">'+fr(+r.basic)+'</td><td class="tr">'+fr(+r.house)+'</td><td class="tr">'+fr(+r.vehicle)+'</td><td class="tr">'+fr(+r.other)+'</td><td class="tr" style="font-weight:600;">'+fr(+r.gross)+'</td><td class="tr">'+fr(r.overtime)+'</td><td class="tr">'+frNeg(r.hraAdv)+'</td><td class="tr">'+fr(r.expenses)+'</td><td class="tr">'+frNeg(r.deductions)+'</td><td class="tr" style="color:var(--success);font-weight:700;">AED '+(+r.netSalary).toLocaleString()+'</td></tr>';}).join('');}
+function clearArchivePeriod(){const p=document.getElementById('arc-period').value;if(!p){toast('Select a period.','error');return;}if(!confirm('Delete all records for "'+p+'"? This period will become available again in the Calculation tab.')){return;}db.archive=db.archive.filter(r=>r.period!==p);// If calc period was this, clear it so it can be re-used
+// Also if calcPeriod was something else that's now no longer blocked, leave it
+saveDB();populateArcFilters();renderArchive();renderDashboard();// Refresh calc tab so the cleared period is available
+if(document.getElementById('calc-period-month'))renderCalcSteps();toast('Period '+p+' removed. It is now available in the Calculation tab.','success');}
+// Report
+function populateRptFilters(){const ps=uniqSortedPeriods(db.archive.map(r=>r.period));const divs=[...new Set(db.archive.map(r=>r.division))];document.getElementById('rpt-period').innerHTML='<option value="">Select Period</option>'+ps.map(p=>'<option>'+p+'</option>').join('');document.getElementById('rpt-division').innerHTML='<option value="">All Divisions</option>'+divs.map(d=>'<option>'+d+'</option>').join('');}
+function generateReport(){
+  const period=document.getElementById('rpt-period').value,div=document.getElementById('rpt-division').value;
+  if(!period){toast('Select a period.','error');return;}
+  const rows=db.archive.filter(r=>r.period===period&&(!div||r.division===div));if(!rows.length){toast('No data.','info');return;}
+  document.getElementById('rpt-period-line').textContent='Period: '+period+(div?' | Division: '+div:'');document.getElementById('rpt-prepared').textContent=db.currentUser||'';
+  const em={};db.employees.forEach(e=>{em[e.id]=e;});
+  const dg={};rows.forEach(r=>{if(!dg[r.division])dg[r.division]=[];dg[r.division].push(r);});
+  const divKeys=Object.keys(dg);const multiDiv=divKeys.length>1;
+  let html='';const grand={g:0,n:0};
+  divKeys.forEach(function(d,idx){
+    const drs=dg[d];const t={b:0,h:0,v:0,o:0,g:0,ot:0,hra:0,exp:0,net:0};
+    // If multiple divisions, add a page-break marker row before each division (except first)
+    if(multiDiv&&idx>0) html+='<tr class="rpt-page-break-row"><td colspan="14" style="padding:0;border:none;height:0;"></td></tr>';
+    drs.forEach(r=>{const e=em[r.empId]||{};html+='<tr><td>'+r.empId+'</td><td>'+r.name+'</td><td style="font-size:11px;">'+(e.bank||'')+'</td><td style="font-family:Space Mono,monospace;font-size:11px;">'+(e.account||'')+'</td><td>'+(r.days||'-')+'</td><td class="tr">'+fr(+r.basic)+'</td><td class="tr">'+fr(+r.house)+'</td><td class="tr">'+fr(+r.vehicle)+'</td><td class="tr">'+fr(+r.other)+'</td><td class="tr" style="font-weight:600;">'+fr(+r.gross)+'</td><td class="tr">'+fr(r.overtime)+'</td><td class="tr">'+frNeg(r.hraAdv)+'</td><td class="tr">'+fr(r.expenses)+'</td><td class="tr" style="color:var(--success);font-weight:700;">AED '+(+r.netSalary).toLocaleString()+'</td></tr>';t.b+= +r.basic;t.h+= +r.house;t.v+= +r.vehicle;t.o+= +r.other;t.g+= +r.gross;t.ot+=r.overtime||0;t.hra+=r.hraAdv||0;t.exp+=r.expenses||0;t.net+= +r.netSalary;});
+    html+='<tr class="div-subtotal"><td></td><td></td><td></td><td style="font-weight:700;text-align:right;">Total '+d+'</td><td>-</td><td class="tr">'+t.b.toLocaleString()+'</td><td class="tr">'+t.h.toLocaleString()+'</td><td class="tr">'+t.v.toLocaleString()+'</td><td class="tr">'+t.o.toLocaleString()+'</td><td class="tr">'+t.g.toLocaleString()+'</td><td class="tr">'+frNeg(t.hra)+'</td><td class="tr">'+frNeg(t.hra)+'</td><td class="tr">'+fr(t.exp)+'</td><td class="tr" style="font-weight:700;">AED '+t.net.toLocaleString()+'</td></tr>';
+    grand.g+=t.g;grand.n+=t.net;
+  });
+  // Append Grand Total as the very last row in tbody (not tfoot) so it only prints once at end
+  html+='<tr style="background:var(--orange);"><td colspan="9" style="font-weight:700;font-family:DM Sans,sans-serif;color:#fff;">GRAND TOTAL</td><td class="tr" style="color:#fff;">'+grand.g.toLocaleString()+'</td><td colspan="3"></td><td class="tr" style="color:#fff;">AED '+grand.n.toLocaleString()+'</td></tr>';
+  document.getElementById('report-body').innerHTML=html;
+  document.getElementById('report-foot').innerHTML='';
+  document.getElementById('report-output').style.display='block';
+}
+function printReport(){
+  if(document.getElementById('report-output').style.display==='none'){toast('Generate first.','error');return;}
+  // Make footer visible and set landscape for report
+  document.querySelectorAll('.no-screen-footer').forEach(el=>el.style.display='flex');
+  // Inject landscape @page style temporarily
+  let ps=document.getElementById('_print_page_style');
+  if(!ps){ps=document.createElement('style');ps.id='_print_page_style';document.head.appendChild(ps);}
+  ps.textContent='@page{size:A4 landscape;margin:10mm 12mm 22mm 12mm;} .no-screen-footer{display:flex!important;position:fixed;bottom:0;left:0;right:0;padding:10px 30px;background:#fff;border-top:1px solid #ccc;justify-content:space-between;}';
+  window.print();
+  // Restore after print
+  setTimeout(function(){document.querySelectorAll('.no-screen-footer').forEach(el=>el.style.display='none');if(ps)ps.textContent='';},1000);
+}
+// Payslips
+function populatePayslipFilters(){const ps=uniqSortedPeriods(db.archive.map(r=>r.period));const empIds=[...new Set(db.archive.map(r=>r.empId))];const empSel=document.getElementById('ps-emp');empSel.innerHTML='<option value="">All Employees</option>'+empIds.map(id=>{const e=db.employees.find(x=>x.id===id);return'<option value="'+id+'">'+id+(e?' — '+e.name:'')+'</option>';}).join('');document.getElementById('ps-from').innerHTML='<option value="">Select</option>'+ps.map(p=>'<option>'+p+'</option>').join('');document.getElementById('ps-to').innerHTML='<option value="">Select</option>'+ps.map(p=>'<option>'+p+'</option>').join('');if(ps.length){document.getElementById('ps-from').value=ps[0];document.getElementById('ps-to').value=ps[ps.length-1];}}
+function getPsRows(){const eid=document.getElementById('ps-emp').value;const fp=document.getElementById('ps-from').value,tp=document.getElementById('ps-to').value;const pF=parsePer(fp),pT=parsePer(tp);return db.archive.filter(r=>{if(eid&&r.empId!==eid)return false;if(pF){const p=parsePer(r.period);if(!p||p.year*12+p.month<pF.year*12+pF.month)return false;}if(pT){const p=parsePer(r.period);if(!p||p.year*12+p.month>pT.year*12+pT.month)return false;}return true;});}
+function buildPayslipHTML(r){
+  const e=db.employees.find(x=>x.id===r.empId)||{name:r.name,designation:'',bank:'',division:r.division};
+  const net=+r.netSalary;
+  return '<div class="payslip-page">'+
+    // Header row: SALARY PAYSLIP centered, Month right
+    '<div class="ps-title-row">'+
+      '<div class="ps-main-title">SALARY PAYSLIP</div>'+
+      '<div class="ps-month" style="text-align:right;min-width:130px;"><strong>Month: </strong>'+r.period+'<br>'+
+        '<span style="font-size:11px;color:var(--text2);">Days Worked: <strong>'+r.days+'</strong></span>'+
+      '</div>'+
+    '</div>'+
+    // Full-width divider
+    '<div class="ps-hline" style="width:100%;"></div>'+
+    // Division chip + Days worked on right
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;margin-top:6px;">'+
+      '<div style="background:var(--navy);color:#fff;padding:4px 16px;border-radius:4px;font-size:12px;font-weight:700;">'+(e.division||r.division)+'</div>'+
+    '</div>'+
+    // Employee No - full width underline
+    '<div style="font-size:12.5px;margin-bottom:3px;padding-bottom:5px;"><strong>Employee No.: </strong>'+r.empId+'</div>'+
+    '<div class="ps-hline" style="width:100%;margin:2px 0 8px;"></div>'+
+    // Name & Designation
+    '<div style="font-size:13px;font-weight:600;margin-bottom:3px;">Name:&nbsp; '+e.name+'</div>'+
+    '<div style="font-size:12px;margin-bottom:12px;"><strong>Designation: </strong>'+(e.designation||'')+'</div>'+
+    // Salary table - compact, portrait-friendly
+    '<table class="ps-table">'+
+      '<thead><tr>'+
+        '<th style="text-align:left;width:52px;"></th>'+
+        '<th>Basic</th><th>House<br>Allowance</th><th>Vehicle<br>Allowance</th><th>Other<br>Allowance</th>'+
+        '<th>Gross<br>Salary</th><th>Overtime</th><th>HRA<br>Deduction</th><th>Adjustment</th>'+
+        '<th>Net Salary<br>in Dirhams</th>'+
+      '</tr></thead>'+
+      '<tbody><tr>'+
+        '<td>Earned</td>'+
+        '<td>'+fr(+r.basic)+'</td>'+
+        '<td>'+fr(+r.house)+'</td>'+
+        '<td>'+fr(+r.vehicle)+'</td>'+
+        '<td>'+fr(+r.other)+'</td>'+
+        '<td>'+fr(+r.gross)+'</td>'+
+        '<td>'+fr(r.overtime)+'</td>'+
+        '<td>'+(r.hraAdv>0?'<span style="color:var(--danger);">('+r.hraAdv.toLocaleString()+')</span>':'-')+'</td>'+
+        '<td>'+fr(r.expenses)+'</td>'+
+        '<td style="font-weight:700;">'+net.toLocaleString()+'</td>'+
+      '</tr></tbody>'+
+    '</table>'+
+    '<div class="ps-payment">Payment Mode:&nbsp; <strong>'+(e.bank||'—')+'</strong></div>'+
+  '</div>';
+}
+function previewPayslips(){const rows=getPsRows();if(!rows.length){toast('No data for filters.','info');return;}document.getElementById('payslip-output').innerHTML=rows.map(r=>buildPayslipHTML(r)).join('');toast('Generated '+rows.length+' payslip(s).','success');}
+function printPayslips(){
+  if(!getPsRows().length){toast('No data.','info');return;}
+  if(!document.getElementById('payslip-output').innerHTML.trim())previewPayslips();
+  // Set portrait for payslips
+  let ps=document.getElementById('_print_page_style');
+  if(!ps){ps=document.createElement('style');ps.id='_print_page_style';document.head.appendChild(ps);}
+  ps.textContent='@page{size:A4 portrait;margin:8mm 10mm 8mm 10mm;}';
+  window.print();
+  setTimeout(function(){if(ps)ps.textContent='';},1000);
+}
+// Monthly by employee
+function populateMonthlyFilters(){
+  const divs=[...new Set(db.archive.map(r=>r.division))];
+  const empIds=[...new Set(db.archive.map(r=>r.empId))];
+  // Extract all years from archived periods
+  const years=[...new Set(db.archive.map(r=>{const p=parsePer(r.period);return p?p.year:null;}).filter(Boolean))].sort();
+  const ds=document.getElementById('mth-div-filter'),es=document.getElementById('mth-emp-filter'),ys=document.getElementById('mth-year-filter');
+  const cd=ds.value,ce=es.value,cy=ys.value;
+  ys.innerHTML='<option value="">All Years</option>'+years.map(y=>'<option '+(String(y)===cy?'selected':'')+'>'+y+'</option>').join('');
+  ds.innerHTML='<option value="">All Divisions</option>'+divs.map(d=>'<option '+(d===cd?'selected':'')+'>'+d+'</option>').join('');
+  es.innerHTML='<option value="">All Employees</option>'+empIds.map(id=>{const e=db.employees.find(x=>x.id===id);return'<option value="'+id+'" '+(id===ce?'selected':'')+'>'+id+(e?' — '+e.name:'')+'</option>';}).join('');
+}
+function renderMonthlyEmp(){
+  const df=document.getElementById('mth-div-filter').value||'';
+  const ef=document.getElementById('mth-emp-filter').value||'';
+  const yf=document.getElementById('mth-year-filter').value||'';
+  // Periods: if year selected show all 12 months; else all archived periods
+  let periods;
+  if(yf){periods=MS.map(m=>m+'-'+String(yf).slice(-2));}
+  else{periods=uniqSortedPeriods(db.archive.map(r=>r.period));}
+  // Employees: filtered by div/emp
+  const allRows=db.archive.filter(r=>(!df||r.division===df)&&(!ef||r.empId===ef));
+  const empIds=[...new Set(allRows.map(r=>r.empId))];
+  const thead=document.getElementById('mth-thead'),tbody=document.getElementById('mth-tbody'),tfoot=document.getElementById('mth-tfoot');
+  if(!empIds.length){thead.innerHTML='';tfoot.innerHTML='';tbody.innerHTML='<tr><td colspan="4" style="text-align:center;padding:26px;color:var(--text3);">No data yet</td></tr>';return;}
+  thead.innerHTML='<tr>'+
+    '<th>Emp No</th><th>Name</th>'+
+    '<th class="tr" style="background:#155a30;color:#fff;white-space:nowrap;">Gross Salary</th>'+
+    periods.map(p=>'<th class="tr month-th">'+p+'</th>').join('')+
+    '<th class="tr" style="background:#6b3000;color:#fff;white-space:nowrap;">Total Net</th>'+
+    '</tr>';
+  const ct={};periods.forEach(p=>{ct[p]=0;});let grand=0;
+  tbody.innerHTML=empIds.map(id=>{
+    let rt=0;
+    const e=db.employees.find(x=>x.id===id)||{};
+    const gross=e.basic?(+e.basic+ +e.house+ +e.vehicle+ +e.other):null;
+    const cells=periods.map(p=>{
+      const rec=db.archive.find(r=>r.empId===id&&r.period===p&&(!df||r.division===df));
+      const net=rec?+rec.netSalary:0;ct[p]+=net;rt+=net;grand+=net;
+      return'<td class="tr month-td">'+(rec?Math.ceil(net).toLocaleString():'<span style="color:var(--text3);">-</span>')+'</td>';
+    }).join('');
+    return'<tr>'+
+      '<td style="font-family:Space Mono,monospace;font-size:11px;">'+id+'</td>'+
+      '<td>'+(e.name||id)+'<br><span style="font-size:10px;color:var(--text3);">'+(e.division||'')+'</span></td>'+
+      '<td class="tr" style="background:#f2fff8;font-family:Space Mono,monospace;font-size:12px;font-weight:700;color:#155a30;">'+(gross!==null?gross.toLocaleString():'-')+'</td>'+
+      cells+
+      '<td class="tr" style="font-weight:700;color:var(--orange);font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(rt).toLocaleString()+'</td>'+
+      '</tr>';
+  }).join('');
+  tfoot.innerHTML='<tr>'+
+    '<td colspan="3" style="font-weight:700;font-family:DM Sans,sans-serif;">Monthly Total</td>'+
+    periods.map(p=>'<td class="tr" style="font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(ct[p]).toLocaleString()+'</td>').join('')+
+    '<td class="tr" style="color:var(--orange);font-weight:700;font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(grand).toLocaleString()+'</td>'+
+    '</tr>';
+}
+function exportMonthlyEmpCSV(){const df=document.getElementById('mth-div-filter').value||'',ef=document.getElementById('mth-emp-filter').value||'',yf=document.getElementById('mth-year-filter').value||'';const rows=db.archive.filter(r=>(!df||r.division===df)&&(!ef||r.empId===ef));const ps=yf?MS.map(m=>m+'-'+String(yf).slice(-2)):uniqSortedPeriods(rows.map(r=>r.period));const empIds=[...new Set(rows.map(r=>r.empId))];let csv='Emp No,Name,Division,Gross Salary,'+ps.join(',')+',Total Net\n';empIds.forEach(id=>{const e=db.employees.find(x=>x.id===id)||{};const gross=e.basic?(+e.basic+ +e.house+ +e.vehicle+ +e.other):0;let rt=0;const cells=ps.map(p=>{const rec=rows.find(r=>r.empId===id&&r.period===p);const net=rec?+rec.netSalary:0;rt+=net;return net?net.toFixed(2):'0';});csv+='"'+id+'","'+( e.name||id)+'","'+( e.division||'')+'",'+gross+','+cells.join(',')+','+rt.toFixed(2)+'\n';});dlFile('Monthly_By_Employee.csv',csv,'text/csv');toast('Exported.','success');}
+// Monthly by division
+function populateDivMonthlyYearFilter(){
+  const ys=document.getElementById('divmth-year-filter');
+  if(!ys)return;
+  const yrs=[...new Set(db.archive.map(r=>{const p=parsePer(r.period);return p?p.year:null;}).filter(Boolean))].sort();
+  const cy=ys.value;
+  ys.innerHTML='<option value="">All Years</option>'+yrs.map(y=>'<option '+(String(y)===cy?'selected':'')+'>'+y+'</option>').join('');
+}
+function renderDivMonthly(){
+  const yf=document.getElementById('divmth-year-filter')?.value||'';
+  // Populate year filter if empty
+  const ys=document.getElementById('divmth-year-filter');
+  if(ys&&ys.options.length<=1){const yrs=[...new Set(db.archive.map(r=>{const p=parsePer(r.period);return p?p.year:null;}).filter(Boolean))].sort();ys.innerHTML='<option value="">All Years</option>'+yrs.map(y=>'<option '+(String(y)===yf?'selected':'')+'>'+y+'</option>').join('');}
+  let periods;
+  if(yf){periods=MS.map(m=>m+'-'+String(yf).slice(-2));}
+  else{periods=uniqSortedPeriods(db.archive.map(r=>r.period));}
+  const divs=[...new Set(db.archive.map(r=>r.division))].sort();
+  const thead=document.getElementById('divmth-thead'),tbody=document.getElementById('divmth-tbody'),tfoot=document.getElementById('divmth-tfoot');
+  if(!divs.length){thead.innerHTML='';tfoot.innerHTML='';tbody.innerHTML='<tr><td colspan="3" style="text-align:center;padding:26px;color:var(--text3);">No data yet</td></tr>';return;}
+  thead.innerHTML='<tr><th>Division</th>'+periods.map(p=>'<th class="tr month-th">'+p+'</th>').join('')+'<th class="tr">Total</th></tr>';
+  const ct={};periods.forEach(p=>{ct[p]=0;});let grand=0;
+  tbody.innerHTML=divs.map(div=>{let rt=0;const cells=periods.map(p=>{const net=db.archive.filter(r=>r.division===div&&r.period===p).reduce((s,r)=>s+(+r.netSalary),0);ct[p]+=net;rt+=net;grand+=net;return'<td class="tr month-td">'+(net?Math.ceil(net).toLocaleString():'<span style="color:var(--text3);">-</span>')+'</td>';}).join('');return'<tr><td><span class="badge badge-blue">'+div+'</span></td>'+cells+'<td class="tr" style="font-weight:700;color:var(--orange);font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(rt).toLocaleString()+'</td></tr>';}).join('');
+  tfoot.innerHTML='<tr><td style="font-weight:700;font-family:DM Sans,sans-serif;">Total</td>'+periods.map(p=>'<td class="tr" style="font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(ct[p]).toLocaleString()+'</td>').join('')+'<td class="tr" style="color:var(--orange);font-weight:700;font-family:Space Mono,monospace;font-size:12px;">'+Math.ceil(grand).toLocaleString()+'</td></tr>';
+}
+function exportDivMonthlyCSV(){const yf=document.getElementById('divmth-year-filter')?.value||'';const ps=yf?MS.map(m=>m+'-'+String(yf).slice(-2)):uniqSortedPeriods(db.archive.map(r=>r.period));const divs=[...new Set(db.archive.map(r=>r.division))].sort();let csv='Division,'+ps.join(',')+',Total\n';divs.forEach(div=>{let rt=0;const cells=ps.map(p=>{const net=db.archive.filter(r=>r.division===div&&r.period===p).reduce((s,r)=>s+(+r.netSalary),0);rt+=net;return net?net.toFixed(2):'0';});csv+='"'+div+'",'+cells.join(',')+','+rt.toFixed(2)+'\n';});dlFile('Monthly_By_Division.csv',csv,'text/csv');toast('Exported.','success');}
+// WPS
+function populateWPSFilters(){const ps=uniqSortedPeriods(db.archive.map(r=>r.period));const vs=[...new Set(db.employees.map(e=>e.visa))];document.getElementById('wps-period').value=ps.length?ps[ps.length-1]:'';document.getElementById('wps-visa').innerHTML='<option value="">All Entities</option>'+vs.map(v=>'<option>'+v+'</option>').join('');}
+function getWPSRows(){const period=document.getElementById('wps-period').value.trim(),visa=document.getElementById('wps-visa').value;return db.archive.filter(r=>r.period===period).map(r=>{const e=db.employees.find(x=>x.id===r.empId)||{};return Object.assign({},r,{bank:e.bank||'',account:e.account||'',molId:e.molId||'',visa:e.visa||''});}).filter(r=>!visa||r.visa===visa);}
+function previewWPS(){const rows=getWPSRows();if(!rows.length){toast('No data.','error');return;}document.getElementById('wps-body').innerHTML=rows.map(r=>'<tr><td>'+r.empId+'</td><td>'+r.name+'</td><td>'+r.molId+'</td><td>'+r.bank+'</td><td>'+r.account+'</td><td class="tr" style="color:var(--orange);font-weight:600;">AED '+(+r.netSalary).toLocaleString()+'</td><td style="font-size:11px;">'+r.visa+'</td></tr>').join('');document.getElementById('wps-preview').style.display='block';}
+function exportWPS(){const rows=getWPSRows();if(!rows.length){toast('No data.','error');return;}const csv='EmployeeNo,EmployeeName,MOLID,BankName,AccountNo,NetSalary,Visa\n'+rows.map(r=>'"'+r.empId+'","'+r.name+'","'+r.molId+'","'+r.bank+'","'+r.account+'","'+ r.netSalary+'","'+r.visa+'"').join('\n');dlFile('WPS_'+document.getElementById('wps-period').value+'.csv',csv,'text/csv');toast('Exported.','success');}
+// Utils
+// ── ARCHIVE ADJUST ──
+function openArcAdjust(){
+  const ps=uniqSortedPeriods(db.archive.map(r=>r.period));
+  const sel=document.getElementById('adj-period');
+  sel.innerHTML='<option value="">Select Period</option>'+ps.map(p=>'<option>'+p+'</option>').join('');
+  document.getElementById('adj-emp').innerHTML='<option value="">Select Employee</option>';
+  document.getElementById('adj-form').style.display='none';
+  document.getElementById('adj-save-btn').style.display='none';
+  openModal('arc-adj-modal');
+}
+function openArcAdjustDirect(period,empId){
+  openArcAdjust();
+  // Pre-select period and employee then load
+  setTimeout(function(){
+    document.getElementById('adj-period').value=period;
+    loadAdjEmployee();
+    setTimeout(function(){
+      document.getElementById('adj-emp').value=empId;
+      loadAdjRecord();
+    },50);
+  },50);
+}
+function loadAdjEmployee(){
+  const p=document.getElementById('adj-period').value;
+  if(!p){document.getElementById('adj-emp').innerHTML='<option value="">Select Employee</option>';document.getElementById('adj-form').style.display='none';return;}
+  const emps=db.archive.filter(r=>r.period===p);
+  const sel=document.getElementById('adj-emp');
+  sel.innerHTML='<option value="">Select Employee</option>'+emps.map(r=>{const e=db.employees.find(x=>x.id===r.empId)||{};return'<option value="'+r.empId+'">'+r.empId+(e.name?' — '+e.name:'')+'</option>';}).join('');
+  document.getElementById('adj-form').style.display='none';
+  document.getElementById('adj-save-btn').style.display='none';
+}
+function loadAdjRecord(){
+  const p=document.getElementById('adj-period').value;
+  const eid=document.getElementById('adj-emp').value;
+  if(!p||!eid){document.getElementById('adj-form').style.display='none';return;}
+  const rec=db.archive.find(r=>r.period===p&&r.empId===eid);
+  if(!rec){toast('Record not found.','error');return;}
+  const e=db.employees.find(x=>x.id===eid)||{};
+  document.getElementById('adj-name').textContent=rec.name||e.name||eid;
+  document.getElementById('adj-div-label').textContent=rec.division||'';
+  document.getElementById('adj-period-label').textContent=p;
+  document.getElementById('adj-days').value=rec.days||0;
+  document.getElementById('adj-basic').value=rec.basic||0;
+  document.getElementById('adj-house').value=rec.house||0;
+  document.getElementById('adj-vehicle').value=rec.vehicle||0;
+  document.getElementById('adj-other').value=rec.other||0;
+  document.getElementById('adj-overtime').value=rec.overtime||0;
+  document.getElementById('adj-hra').value=rec.hraAdv||0;
+  document.getElementById('adj-expenses').value=rec.expenses||0;
+  document.getElementById('adj-deductions').value=rec.deductions||0;
+  document.getElementById('adj-form').style.display='block';
+  document.getElementById('adj-save-btn').style.display='inline-flex';
+  recalcAdj();
+}
+function recalcAdj(){
+  const p=document.getElementById('adj-period').value;
+  const days=+document.getElementById('adj-days').value||0;
+  const basic=+document.getElementById('adj-basic').value||0;
+  const house=+document.getElementById('adj-house').value||0;
+  const vehicle=+document.getElementById('adj-vehicle').value||0;
+  const other=+document.getElementById('adj-other').value||0;
+  const overtime=+document.getElementById('adj-overtime').value||0;
+  const hra=+document.getElementById('adj-hra').value||0;
+  const expenses=+document.getElementById('adj-expenses').value||0;
+  const deductions=+document.getElementById('adj-deductions').value||0;
+  const gross=basic+house+vehicle+other;
+  const maxDays=daysIn(p)||30;
+  const earned=(gross/maxDays)*days;
+  const net=Math.ceil(earned+overtime+expenses-hra-deductions);
+  document.getElementById('adj-gross-display').textContent='AED '+gross.toLocaleString();
+  document.getElementById('adj-net-display').textContent='AED '+net.toLocaleString();
+}
+function saveArcAdjust(){
+  const p=document.getElementById('adj-period').value;
+  const eid=document.getElementById('adj-emp').value;
+  if(!p||!eid){toast('Select period and employee.','error');return;}
+  const idx=db.archive.findIndex(r=>r.period===p&&r.empId===eid);
+  if(idx<0){toast('Record not found.','error');return;}
+  const days=+document.getElementById('adj-days').value||0;
+  const basic=+document.getElementById('adj-basic').value||0;
+  const house=+document.getElementById('adj-house').value||0;
+  const vehicle=+document.getElementById('adj-vehicle').value||0;
+  const other=+document.getElementById('adj-other').value||0;
+  const overtime=+document.getElementById('adj-overtime').value||0;
+  const hra=+document.getElementById('adj-hra').value||0;
+  const expenses=+document.getElementById('adj-expenses').value||0;
+  const deductions=+document.getElementById('adj-deductions').value||0;
+  const gross=basic+house+vehicle+other;
+  const maxDays=daysIn(p)||30;
+  const earned=(gross/maxDays)*days;
+  const net=Math.ceil(earned+overtime+expenses-hra-deductions);
+  db.archive[idx]=Object.assign({},db.archive[idx],{days,basic,house,vehicle,other,gross,overtime,hraAdv:hra,expenses,deductions,netSalary:net});
+  saveDB();
+  closeModal('arc-adj-modal');
+  populateArcFilters();renderArchive();renderDashboard();
+  toast('Record for '+eid+' ('+p+') updated successfully.','success');
+}
+// ── JOINING FORM ──
+function populateJoiningForm(){
+  const empSel=document.getElementById('jf-emp-select');
+  if(!empSel)return;
+  empSel.innerHTML='<option value="">-- New / Manual Entry --</option>'+db.employees.map(e=>'<option value="'+e.id+'">'+e.id+' — '+e.name+'</option>').join('');
+  // Populate nationality
+  const natSel=document.getElementById('jf-nationality');
+  if(natSel&&natSel.options.length<3)natSel.innerHTML='<option value="">Select</option>'+COUNTRIES.map(c=>'<option>'+c+'</option>').join('');
+  // Populate visa entity
+  const veSel=document.getElementById('jf-visa-entity');
+  if(veSel&&veSel.options.length<2)veSel.innerHTML='<option value="">Select</option>'+VISAS.map(v=>'<option>'+v+'</option>').join('');
+  // Populate bank
+  const bkSel=document.getElementById('jf-bank');
+  if(bkSel&&bkSel.options.length<2)bkSel.innerHTML='<option value="">Select</option>'+BANKS.map(b=>'<option>'+b+'</option>').join('');
+  // Default dates
+  const today=new Date().toISOString().split('T')[0];
+  if(!document.getElementById('jf-prep-date').value)document.getElementById('jf-prep-date').value=today;
+  if(!document.getElementById('jf-joining').value)document.getElementById('jf-joining').value=today;
+  if(!document.getElementById('jf-prepared').value)document.getElementById('jf-prepared').value=db.currentUser||'';
+}
+function loadJoiningEmp(){
+  const id=document.getElementById('jf-emp-select').value;
+  if(!id){clearJoiningForm();return;}
+  const e=db.employees.find(x=>x.id===id);if(!e)return;
+  document.getElementById('jf-id').value=e.id||'';
+  document.getElementById('jf-name').value=e.name||'';
+  document.getElementById('jf-designation').value=e.designation||'';
+  document.getElementById('jf-division').value=e.division||'';
+  document.getElementById('jf-joining').value=e.joining||'';
+  document.getElementById('jf-nationality').value=e.nationality||'';
+  document.getElementById('jf-passport').value=e.passport||'';
+  document.getElementById('jf-mol').value=e.molId||'';
+  document.getElementById('jf-visa-entity').value=e.visa||'';
+  document.getElementById('jf-basic').value=e.basic||'';
+  document.getElementById('jf-house').value=e.house||'';
+  document.getElementById('jf-vehicle').value=e.vehicle||'';
+  document.getElementById('jf-other').value=e.other||'';
+  document.getElementById('jf-bank').value=e.bank||'';
+  document.getElementById('jf-account').value=e.account||'';
+  calcJfGross();
+}
+function calcJfGross(){
+  const g=(+document.getElementById('jf-basic').value||0)+(+document.getElementById('jf-house').value||0)+(+document.getElementById('jf-vehicle').value||0)+(+document.getElementById('jf-other').value||0);
+  document.getElementById('jf-gross').value=g?'AED '+g.toLocaleString():'';
+}
+function clearJoiningForm(){
+  ['jf-id','jf-name','jf-designation','jf-division','jf-dob','jf-mobile','jf-email','jf-uae-address','jf-home-address','jf-emerg-name','jf-emerg-tel','jf-emerg-rel','jf-passport','jf-passport-exp','jf-visa-no','jf-visa-exp','jf-eid','jf-eid-exp','jf-mol','jf-basic','jf-house','jf-vehicle','jf-other','jf-gross','jf-account','jf-qual','jf-field','jf-prev-emp','jf-experience','jf-leave','jf-notice','jf-prepared'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('jf-emp-select').value='';
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('jf-joining').value=today;
+  document.getElementById('jf-prep-date').value=today;
+  document.getElementById('jf-prepared').value=db.currentUser||'';
+}
+function fmtDate(v){if(!v)return'';const d=new Date(v);if(isNaN(d))return v;return String(d.getDate()).padStart(2,'0')+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+'-'+d.getFullYear();}
+function gv(id){const el=document.getElementById(id);return el?el.value.trim():'';}
+function printJoiningForm(){
+  const w=window.open('','_blank','width=900,height=800');
+  const gross=(+gv('jf-basic')||0)+(+gv('jf-house')||0)+(+gv('jf-vehicle')||0)+(+gv('jf-other')||0);
+  w.document.write(`<!DOCTYPE html><html><head><title>Joining Form - ${gv('jf-id')||'Employee'}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:Arial,sans-serif;font-size:10.5px;color:#111;padding:0;}
+.page{max-width:100%;padding:14mm 16mm;}
+.company-header{text-align:center;margin-bottom:10px;border-bottom:3px solid #0d2137;padding-bottom:8px;}
+.company-name{font-size:15px;font-weight:700;color:#0d2137;letter-spacing:1px;text-transform:uppercase;}
+.form-title{font-size:13px;font-weight:700;color:#e05c00;margin-top:4px;letter-spacing:1px;}
+.section{margin-bottom:10px;}
+.section-header{background:#0d2137;color:#fff;font-size:10px;font-weight:700;padding:4px 8px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:0;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #ccc;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;border-left:1px solid #ccc;}
+.grid-1{display:grid;grid-template-columns:1fr;border-left:1px solid #ccc;}
+.field{border-right:1px solid #ccc;border-bottom:1px solid #ccc;padding:4px 7px;min-height:28px;}
+.field-label{font-size:8.5px;color:#777;text-transform:uppercase;letter-spacing:.3px;display:block;margin-bottom:2px;}
+.field-value{font-size:10.5px;font-weight:600;color:#111;}
+.field-value.orange{color:#e05c00;font-size:11.5px;}
+.sig-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-top:14px;border:1px solid #ccc;}
+.sig-cell{padding:6px 8px;border-right:1px solid #ccc;min-height:50px;}
+.sig-cell:last-child{border-right:none;}
+.sig-label{font-size:8.5px;color:#777;text-transform:uppercase;}
+.sig-line{border-top:1px solid #aaa;margin-top:28px;margin-right:15px;}
+.note{font-size:8px;color:#888;margin-top:6px;text-align:center;}
+@page{size:A4;margin:0;}
+</style></head><body><div class="page">
+<div class="company-header">
+  <div class="company-name">CICON EPOXY AND STEEL CUTTING PLANT LLC SPC</div>
+  <div class="form-title">EMPLOYEE JOINING FORM</div>
+</div>
+
+<div class="section">
+  <div class="section-header">Personal Information</div>
+  <div class="grid-2">
+    <div class="field"><span class="field-label">Employee ID</span><span class="field-value">${gv('jf-id')}</span></div>
+    <div class="field"><span class="field-label">Full Name</span><span class="field-value">${gv('jf-name')}</span></div>
+    <div class="field"><span class="field-label">Date of Joining</span><span class="field-value">${fmtDate(gv('jf-joining'))}</span></div>
+    <div class="field"><span class="field-label">Date of Birth</span><span class="field-value">${fmtDate(gv('jf-dob'))}</span></div>
+    <div class="field"><span class="field-label">Nationality</span><span class="field-value">${gv('jf-nationality')}</span></div>
+    <div class="field"><span class="field-label">Religion</span><span class="field-value">${gv('jf-religion')}</span></div>
+    <div class="field"><span class="field-label">Gender</span><span class="field-value">${gv('jf-gender')}</span></div>
+    <div class="field"><span class="field-label">Marital Status</span><span class="field-value">${gv('jf-marital')}</span></div>
+    <div class="field"><span class="field-label">Designation / Position</span><span class="field-value">${gv('jf-designation')}</span></div>
+    <div class="field"><span class="field-label">Department / Division</span><span class="field-value">${gv('jf-division')}</span></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">Contact Information</div>
+  <div class="grid-2">
+    <div class="field"><span class="field-label">Mobile No.</span><span class="field-value">${gv('jf-mobile')}</span></div>
+    <div class="field"><span class="field-label">Email Address</span><span class="field-value">${gv('jf-email')}</span></div>
+    <div class="field"><span class="field-label" style="display:block;">UAE Address</span><span class="field-value">${gv('jf-uae-address')}</span></div>
+    <div class="field"><span class="field-label">Home Country Address</span><span class="field-value">${gv('jf-home-address')}</span></div>
+    <div class="field"><span class="field-label">Emergency Contact Name</span><span class="field-value">${gv('jf-emerg-name')}</span></div>
+    <div class="field"><span class="field-label">Emergency Contact No.</span><span class="field-value">${gv('jf-emerg-tel')}</span></div>
+    <div class="field"><span class="field-label">Relationship</span><span class="field-value">${gv('jf-emerg-rel')}</span></div>
+    <div class="field"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">Identity & Visa Documents</div>
+  <div class="grid-3">
+    <div class="field"><span class="field-label">Passport No.</span><span class="field-value">${gv('jf-passport')}</span></div>
+    <div class="field"><span class="field-label">Passport Expiry</span><span class="field-value">${fmtDate(gv('jf-passport-exp'))}</span></div>
+    <div class="field"><span class="field-label">MOL / Labour ID</span><span class="field-value">${gv('jf-mol')}</span></div>
+    <div class="field"><span class="field-label">UAE Visa No.</span><span class="field-value">${gv('jf-visa-no')}</span></div>
+    <div class="field"><span class="field-label">Visa Expiry</span><span class="field-value">${fmtDate(gv('jf-visa-exp'))}</span></div>
+    <div class="field"><span class="field-label">Visa Entity</span><span class="field-value">${gv('jf-visa-entity')}</span></div>
+    <div class="field"><span class="field-label">Emirates ID No.</span><span class="field-value">${gv('jf-eid')}</span></div>
+    <div class="field"><span class="field-label">Emirates ID Expiry</span><span class="field-value">${fmtDate(gv('jf-eid-exp'))}</span></div>
+    <div class="field"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">Salary & Banking</div>
+  <div class="grid-3">
+    <div class="field"><span class="field-label">Basic Salary (AED)</span><span class="field-value">${(+gv('jf-basic')||0).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+    <div class="field"><span class="field-label">House Allowance (AED)</span><span class="field-value">${(+gv('jf-house')||0).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+    <div class="field"><span class="field-label">Vehicle Allowance (AED)</span><span class="field-value">${(+gv('jf-vehicle')||0).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+    <div class="field"><span class="field-label">Other Allowance (AED)</span><span class="field-value">${(+gv('jf-other')||0).toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+    <div class="field"><span class="field-label">Gross Salary</span><span class="field-value orange">AED ${gross.toLocaleString(undefined,{minimumFractionDigits:2})}</span></div>
+    <div class="field"><span class="field-label">Payment Mode</span><span class="field-value">${gv('jf-pay-mode')}</span></div>
+    <div class="field"><span class="field-label">Bank Name</span><span class="field-value">${gv('jf-bank')}</span></div>
+    <div class="field"><span class="field-label">Bank Account / IBAN</span><span class="field-value">${gv('jf-account')}</span></div>
+    <div class="field"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">Education & Experience</div>
+  <div class="grid-2">
+    <div class="field"><span class="field-label">Highest Qualification</span><span class="field-value">${gv('jf-qual')}</span></div>
+    <div class="field"><span class="field-label">Field of Study</span><span class="field-value">${gv('jf-field')}</span></div>
+    <div class="field"><span class="field-label">Previous Employer</span><span class="field-value">${gv('jf-prev-emp')}</span></div>
+    <div class="field"><span class="field-label">Years of Experience</span><span class="field-value">${gv('jf-experience')}</span></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">Employment Terms (HR Use Only)</div>
+  <div class="grid-2">
+    <div class="field"><span class="field-label">Contract Type</span><span class="field-value">${gv('jf-contract')}</span></div>
+    <div class="field"><span class="field-label">Probation Period</span><span class="field-value">${gv('jf-probation')}</span></div>
+    <div class="field"><span class="field-label">Annual Leave Entitlement</span><span class="field-value">${gv('jf-leave')}</span></div>
+    <div class="field"><span class="field-label">Notice Period</span><span class="field-value">${gv('jf-notice')}</span></div>
+    <div class="field"><span class="field-label">Prepared By</span><span class="field-value">${gv('jf-prepared')}</span></div>
+    <div class="field"><span class="field-label">Date Prepared</span><span class="field-value">${fmtDate(gv('jf-prep-date'))}</span></div>
+  </div>
+</div>
+
+<div class="sig-row">
+  <div class="sig-cell"><div class="sig-label">Employee Signature</div><div class="sig-line"></div><div style="font-size:8.5px;margin-top:3px;">${gv('jf-name')}</div></div>
+  <div class="sig-cell"><div class="sig-label">HR / Department Head</div><div class="sig-line"></div></div>
+  <div class="sig-cell"><div class="sig-label">Authorized Signatory</div><div class="sig-line"></div></div>
+</div>
+<div class="note">This form is an official CICON HR document. Please retain a copy for employee records.</div>
+</div></body></html>`);
+  w.document.close();
+  setTimeout(function(){w.print();},400);
+}
+
+function dlFile(n,c,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click();}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function toast(msg,type){type=type||'info';const t=document.createElement('div');t.className='toast '+type;const ic={success:'&#10003;',error:'&#10005;',warn:'&#9888;',info:'&#9432;'}[type]||'';t.innerHTML='<span>'+ic+'</span>'+msg;document.getElementById('toast-container').appendChild(t);setTimeout(function(){t.remove();},4200);}
+document.querySelectorAll('.modal-overlay').forEach(function(o){o.addEventListener('click',function(e){if(e.target===o)o.classList.remove('open');});});
+function initApp(){seed();renderDashboard();populateMlDivFilter();document.getElementById('topbar-date').textContent=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+loadDB();
+if(db.currentUser){document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='flex';setUI(db.currentUser);document.getElementById('login-user').value=db.currentUser;initApp();}
+</script>
+</body>
+</html>
